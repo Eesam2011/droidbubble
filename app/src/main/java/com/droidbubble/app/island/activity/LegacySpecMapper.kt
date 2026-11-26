@@ -109,7 +109,11 @@ object LegacySpecMapper {
             lastSignificantAt = if (previous != null && previous.stateSignature == r.isPaused.hashCode()) previous.lastSignificantAt else nowMs,
             accent = AccentRole.RECORDING,
             compactLeading = Slot.RecordingDot,
-            compactTrailing = Slot.Timer(base, countDown = false, pausedText = null),
+            // A1.7: the recorder's own seconds count (it stands still while paused), in recording red
+            compactTrailing = Slot.Text(
+                String.format(java.util.Locale.US, "%02d:%02d", r.durationSeconds / 60, r.durationSeconds % 60),
+                numeric = true, tint = AccentRole.RECORDING,
+            ),
             minimal = Slot.RecordingDot,
             expanded = ExpandedSpec(ExpandedPresentation.RECORDING_ROW),
             open = OpenTarget.None,

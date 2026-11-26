@@ -167,7 +167,7 @@ class LegacySpecMapperTest {
             assertEquals(ActivityKind.SCREEN_RECORDING, it.kind)
             assertEquals(Tier.T1_LIVE, it.tier)
             assertEquals(Slot.RecordingDot, it.compactLeading)
-            assertEquals(Slot.Timer(now - 5_000L, countDown = false, pausedText = null), it.compactTrailing)
+            assertEquals(Slot.Text("00:05", numeric = true, tint = AccentRole.RECORDING), it.compactTrailing)
         }
         LegacySpecMapper.fromTorch(3, 5, now).let {
             assertEquals(ActivityId.TORCH, it.id)

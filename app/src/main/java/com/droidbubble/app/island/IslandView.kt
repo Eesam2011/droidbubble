@@ -442,10 +442,15 @@ fun AuxiliaryBubbleContent(
     val notification = rememberLastNonNull(notification)
     // A1.6: the notification's or download's spec; its slots draw the bubble
     val spec = remember(notification) { notification?.let { com.droidbubble.app.island.activity.LegacySpecMapper.fromNotification(it) } }
+    // A1.7: media, the torch and screen recording are specs too (their store entries since A1.3)
+    val now = IslandClock.wallMs()
+    val mediaSpec = remember(media) { media?.let { com.droidbubble.app.island.activity.LegacySpecMapper.fromMedia(it, now) } }
+    val recordingSpec = remember(recording) { com.droidbubble.app.island.activity.LegacySpecMapper.fromRecording(recording, now) }
+    val torchSpec = remember { com.droidbubble.app.island.activity.LegacySpecMapper.fromTorch(1, 4, now) }
     when (priority) {
-        IslandPriority.SCREEN_RECORDING -> {
-            PulsingRecordingDot()
-        }
+        IslandPriority.SCREEN_RECORDING -> com.droidbubble.app.island.activity.SlotView(
+            recordingSpec.minimal, recordingSpec, com.droidbubble.app.island.activity.SlotPlace.MINIMAL,
+        )
         IslandPriority.POP_NOTIFICATION -> com.droidbubble.app.island.activity.SlotView(
             spec?.minimal ?: com.droidbubble.app.island.activity.Slot.Custom(com.droidbubble.app.island.activity.CustomSlot.LEGACY),
             spec, com.droidbubble.app.island.activity.SlotPlace.MINIMAL,
@@ -501,7 +506,7 @@ fun AuxiliaryBubbleContent(
             spec?.minimal ?: com.droidbubble.app.island.activity.Slot.Progress(null),
             spec, com.droidbubble.app.island.activity.SlotPlace.MINIMAL,
         )
-        IslandPriority.MEDIA -> {
+        IslandPriority.MEDIA -> com.droidbubble.app.island.activity.SlotView((mediaSpec?.minimal ?: com.droidbubble.app.island.activity.Slot.Custom(com.droidbubble.app.island.activity.CustomSlot.MEDIA_ART)), mediaSpec, com.droidbubble.app.island.activity.SlotPlace.MINIMAL) { _ ->
             val displayArt = media?.albumArt ?: media?.appIcon
             if (displayArt != null) {
                 FlippingCoverArt(
@@ -516,7 +521,7 @@ fun AuxiliaryBubbleContent(
                 EqualizerVisualizer(isPlaying = media?.isPlaying == true)
             }
         }
-        IslandPriority.FLASHLIGHT -> {
+        IslandPriority.FLASHLIGHT -> com.droidbubble.app.island.activity.SlotView(torchSpec.minimal, torchSpec, com.droidbubble.app.island.activity.SlotPlace.MINIMAL) { _ ->
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
@@ -608,6 +613,11 @@ fun CompactContent(
     // A1.6: the notification's or download's spec; its slots draw both sides of the pill
     val spec = remember(notification) { notification?.let { com.droidbubble.app.island.activity.LegacySpecMapper.fromNotification(it) } }
     val legacySlot = com.droidbubble.app.island.activity.Slot.Custom(com.droidbubble.app.island.activity.CustomSlot.LEGACY)
+    // A1.7: media, the torch and screen recording are specs too (their store entries since A1.3)
+    val now = IslandClock.wallMs()
+    val mediaSpec = remember(media) { media?.let { com.droidbubble.app.island.activity.LegacySpecMapper.fromMedia(it, now) } }
+    val recordingSpec = remember(recording) { com.droidbubble.app.island.activity.LegacySpecMapper.fromRecording(recording, now) }
+    val torchSpec = remember { com.droidbubble.app.island.activity.LegacySpecMapper.fromTorch(1, 4, now) }
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -625,11 +635,11 @@ fun CompactContent(
                     IslandIcons.Compact.Call, contentDescription = null,
                     tint = LiveActivityColors.CallGreen, modifier = Modifier.size(IslandTokens.Glyph.Compact)
                 )
-                IslandPriority.SCREEN_RECORDING -> {
-                    PulsingRecordingDot()
-                }
+                IslandPriority.SCREEN_RECORDING -> com.droidbubble.app.island.activity.SlotView(
+                    recordingSpec.compactLeading, recordingSpec, com.droidbubble.app.island.activity.SlotPlace.COMPACT_LEADING,
+                )
 
-                IslandPriority.FLASHLIGHT -> {
+                IslandPriority.FLASHLIGHT -> com.droidbubble.app.island.activity.SlotView(torchSpec.compactLeading, torchSpec, com.droidbubble.app.island.activity.SlotPlace.COMPACT_LEADING) { _ ->
                     Box(
                         modifier = Modifier.offset(x = (-4).dp),
                         contentAlignment = Alignment.Center
@@ -725,7 +735,7 @@ fun CompactContent(
                     }
                 }
 
-                IslandPriority.MEDIA -> {
+                IslandPriority.MEDIA -> com.droidbubble.app.island.activity.SlotView((mediaSpec?.compactLeading ?: com.droidbubble.app.island.activity.Slot.Custom(com.droidbubble.app.island.activity.CustomSlot.MEDIA_ART)), mediaSpec, com.droidbubble.app.island.activity.SlotPlace.COMPACT_LEADING) { _ ->
                     FlippingCoverArt(
                         art = media?.albumArt ?: media?.appIcon,
                         trackKey = mediaTrackKey(media),
@@ -777,19 +787,12 @@ fun CompactContent(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                IslandPriority.SCREEN_RECORDING -> {
-                    val minutes = recording.durationSeconds / 60
-                    val seconds = recording.durationSeconds % 60
-                    RollingNumberText(
-                        text = String.format(Locale.US, "%02d:%02d", minutes, seconds),
-                        color = LiveActivityColors.RecordingRed,
-                        fontSize = IslandType.CompactValue,
-                        lineHeight = LocalIslandType.current.compactLabelLineHeight,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+                // A1.7: the recorder's own seconds count, in recording red
+                IslandPriority.SCREEN_RECORDING -> com.droidbubble.app.island.activity.SlotView(
+                    recordingSpec.compactTrailing, recordingSpec, com.droidbubble.app.island.activity.SlotPlace.COMPACT_TRAILING,
+                )
 
-                IslandPriority.FLASHLIGHT -> {
+                IslandPriority.FLASHLIGHT -> com.droidbubble.app.island.activity.SlotView(torchSpec.compactTrailing, torchSpec, com.droidbubble.app.island.activity.SlotPlace.COMPACT_TRAILING) { _ ->
                     // V3.4: the torch level on the empty side, so the pill is balanced; it rolls as
                     // the strength changes. A torch without steps says "On". Small type, like the
                     // download pill (owner, 2026-11-15).
@@ -827,7 +830,7 @@ fun CompactContent(
                     spec, com.droidbubble.app.island.activity.SlotPlace.COMPACT_TRAILING,
                 )
 
-                IslandPriority.MEDIA -> {
+                IslandPriority.MEDIA -> com.droidbubble.app.island.activity.SlotView((mediaSpec?.compactTrailing ?: com.droidbubble.app.island.activity.Slot.Custom(com.droidbubble.app.island.activity.CustomSlot.EQUALIZER)), mediaSpec, com.droidbubble.app.island.activity.SlotPlace.COMPACT_TRAILING) { _ ->
                     val displayArt = media?.albumArt ?: media?.appIcon
                     val compactAccent = remember(displayArt) { extractMediaAccentColor(displayArt) }
                     val compactEqTint = if (compactAccent != Color.Transparent) {
