@@ -440,11 +440,16 @@ fun AuxiliaryBubbleContent(
 ) {
     // Keep showing the last activity while the bubble animates away, instead of a generic bell
     val notification = rememberLastNonNull(notification)
+    // A1.6: the notification's or download's spec; its slots draw the bubble
+    val spec = remember(notification) { notification?.let { com.droidbubble.app.island.activity.LegacySpecMapper.fromNotification(it) } }
     when (priority) {
         IslandPriority.SCREEN_RECORDING -> {
             PulsingRecordingDot()
         }
-        IslandPriority.POP_NOTIFICATION -> {
+        IslandPriority.POP_NOTIFICATION -> com.droidbubble.app.island.activity.SlotView(
+            spec?.minimal ?: com.droidbubble.app.island.activity.Slot.Custom(com.droidbubble.app.island.activity.CustomSlot.LEGACY),
+            spec, com.droidbubble.app.island.activity.SlotPlace.MINIMAL,
+        ) { _ ->
             val liveKind = notification?.kind ?: LiveActivityKind.NONE
             if (notification != null && liveKind == LiveActivityKind.RECORDING) {
                 // I2.3: the mic is slashed while the recorder is paused
@@ -492,64 +497,10 @@ fun AuxiliaryBubbleContent(
                 }
             }
         }
-        IslandPriority.PROGRESS -> {
-            val pct = notification?.progressFraction ?: 0f
-            // D3.3: the ring springs to each value (read in the draw phase), a new download
-            // snaps it back, and spinner and ring cross-fade when the mode changes
-            val ringProgress = com.droidbubble.app.island.layout.rememberProgressAnimatable(pct)
-            Crossfade(
-                targetState = notification?.isIndeterminate == true,
-                animationSpec = LocalIslandMotion.current.tween(MotionTween.PROGRESS_MODE_FADE),
-                modifier = Modifier.fillMaxSize(),
-                label = "bubbleProgressMode",
-            ) { isIndet ->
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (isIndet) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = IslandTokens.ControlLight,
-                            trackColor = IslandTokens.ControlTrack
-                        )
-                    } else {
-                        // B9.2: a readable numeral (11 sp bold, never smaller) in a ring sized by the
-                        // bubble; when the number doesn't fit at this font scale, the ring shows alone
-                        BoxWithConstraints(contentAlignment = Alignment.Center) {
-                            val ring = bubbleRingDiameter(minOf(maxWidth, maxHeight))
-                            val label = "${(pct * 100).roundToInt()}"
-                            val numeralStyle = LocalTextStyle.current.merge(LocalIslandType.current.bubbleNumeral.copy(color = Color.White))
-                            val measurer = rememberTextMeasurer()
-                            val density = LocalDensity.current
-                            val labelWidth = with(density) { measurer.measure(label, numeralStyle).size.width.toDp() }
-                            // Digits are about 0.72 em tall: the box that must sit inside the circle
-                            val digitHeight = with(density) { IslandType.BubbleValue.toDp() } * 0.72f
-                            CircularProgressIndicator(
-                                progress = { ringProgress.value },
-                                modifier = Modifier.size(ring),
-                                strokeWidth = BUBBLE_RING_STROKE,
-                                color = IslandTokens.ControlLight,
-                                trackColor = IslandTokens.ControlTrack
-                            )
-                            if (bubbleNumeralFits(labelWidth, digitHeight, ring)) {
-                                // D3.1: rolls as the download counts, centred in a "100" slot
-                                RollingNumberText(
-                                    text = label,
-                                    color = Color.White,
-                                    fontSize = numeralStyle.fontSize,
-                                    fontWeight = numeralStyle.fontWeight ?: FontWeight.Bold,
-                                    lineHeight = numeralStyle.lineHeight,
-                                    slotTemplate = "100",
-                                    slotAlign = Alignment.CenterHorizontally,
-                                )
-                            }
-                        }
-                    }
-            }
-            }
-        }
+        IslandPriority.PROGRESS -> com.droidbubble.app.island.activity.SlotView(
+            spec?.minimal ?: com.droidbubble.app.island.activity.Slot.Progress(null),
+            spec, com.droidbubble.app.island.activity.SlotPlace.MINIMAL,
+        )
         IslandPriority.MEDIA -> {
             val displayArt = media?.albumArt ?: media?.appIcon
             if (displayArt != null) {
@@ -654,6 +605,9 @@ fun CompactContent(
     val compactType = LocalIslandType.current
     // Keep showing the last activity while the pill animates away, instead of a generic bell
     val notification = rememberLastNonNull(notification)
+    // A1.6: the notification's or download's spec; its slots draw both sides of the pill
+    val spec = remember(notification) { notification?.let { com.droidbubble.app.island.activity.LegacySpecMapper.fromNotification(it) } }
+    val legacySlot = com.droidbubble.app.island.activity.Slot.Custom(com.droidbubble.app.island.activity.CustomSlot.LEGACY)
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -706,7 +660,9 @@ fun CompactContent(
                     }
                 }
 
-                IslandPriority.POP_NOTIFICATION -> {
+                IslandPriority.POP_NOTIFICATION -> com.droidbubble.app.island.activity.SlotView(
+                    spec?.compactLeading ?: legacySlot, spec, com.droidbubble.app.island.activity.SlotPlace.COMPACT_LEADING,
+                ) { _ ->
                     val liveKind = notification?.kind ?: LiveActivityKind.NONE
                     if (notification != null && liveKind != LiveActivityKind.NONE) {
                         LiveActivityCompactIcon(liveKind, notification)
@@ -742,7 +698,9 @@ fun CompactContent(
                     }
                 }
 
-                IslandPriority.PROGRESS -> {
+                IslandPriority.PROGRESS -> com.droidbubble.app.island.activity.SlotView(
+                    spec?.compactLeading ?: legacySlot, spec, com.droidbubble.app.island.activity.SlotPlace.COMPACT_LEADING,
+                ) { _ ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (notification?.iconBitmap != null) {
                             Image(
@@ -856,74 +814,18 @@ fun CompactContent(
                     }
                 }
 
-                IslandPriority.POP_NOTIFICATION -> {
-                    val liveKind = notification?.kind ?: LiveActivityKind.NONE
-                    val isTimedKind = liveKind != LiveActivityKind.NONE && liveKind != LiveActivityKind.CALL
-                    // Rides show the ETA, scores the score, alerts "Time's up" / the alarm time
-                    val liveTimer = notification?.let { liveCompactText(it, liveKind) }
-                        ?: rememberLiveTimerText(notification)
-                        ?: notification?.takeIf { isTimedKind }?.let { staticLiveTimeText(it) }
-                    // Recorder red, timer blue, call timer green; names and alerts stay white.
-                    // Live values roll digit by digit with steady-width numbers.
-                    if (liveTimer != null) {
-                        RollingNumberText(
-                            text = liveTimer,
-                            color = if (liveKind != LiveActivityKind.NONE) LiveActivityColors.accentFor(liveKind) else IslandTokens.ControlLight,
-                            fontSize = IslandType.CompactValue,
-                            lineHeight = LocalIslandType.current.compactLabelLineHeight,
-                            fontWeight = FontWeight.SemiBold,
-                            countDown = notification?.liveTimerCountDown == true || liveKind == LiveActivityKind.TRACKING
-                        )
-                    } else {
-                        // The first name only. It squeezes a little if that's enough; a longer one
-                        // fades out at NAME_MAX instead of widening the pill (never "…")
-                        val name = notification?.title?.let { com.droidbubble.app.island.layout.CompactFit.firstName(it) } ?: "Notification"
-                        val nameRoom = minOf(maxSide - trailingPad, com.droidbubble.app.island.layout.CompactSlots.NAME_MAX)
-                        val nameStyle = com.droidbubble.app.island.layout.CompactText.label(compactType)
-                        val fit = com.droidbubble.app.island.layout.rememberCompactFit(name, nameRoom, nameStyle)
-                        if (fit.text != null) {
-                            Text(
-                                text = fit.text,
-                                color = IslandTokens.ControlLight,
-                                style = com.droidbubble.app.island.layout.CompactFit.squeezed(nameStyle, fit),
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        } else if (nameRoom > 0.dp) {
-                            FadingName(name, nameRoom, nameStyle)
-                        }
-                    }
-                }
+                // A1.6: the live value, the ETA / score / alert text, or the first name; the
+                // download's spinner or rolling percentage (A1.5 SlotView draws them as before)
+                IslandPriority.POP_NOTIFICATION -> com.droidbubble.app.island.activity.SlotView(
+                    spec?.compactTrailing ?: com.droidbubble.app.island.activity.Slot.Text("Notification"),
+                    spec, com.droidbubble.app.island.activity.SlotPlace.COMPACT_TRAILING,
+                    maxSide = maxSide, trailingPad = trailingPad,
+                )
 
-                IslandPriority.PROGRESS -> {
-                    val pct = notification?.progressFraction ?: 0f
-                    // D3.3: spinner and percentage cross-fade when the app starts reporting a value
-                    Crossfade(
-                        targetState = notification?.isIndeterminate == true,
-                        animationSpec = LocalIslandMotion.current.tween(MotionTween.PROGRESS_MODE_FADE),
-                        label = "compactProgressMode",
-                    ) { isIndet ->
-                        if (isIndet) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(14.dp),
-                                strokeWidth = 2.dp,
-                                color = IslandTokens.ControlLight,
-                                trackColor = IslandTokens.ControlTrack
-                            )
-                        } else {
-                            // The download pill keeps its smaller "42%" (owner, 2026-11-15); D3.1: it
-                            // rolls, in a "100%" slot so the pill never shifts as it counts
-                            RollingNumberText(
-                                text = "${(pct * 100).roundToInt()}%",
-                                color = IslandTokens.ControlLight,
-                                fontSize = IslandType.CompactSmall,
-                                lineHeight = compactType.compactLabelLineHeight,
-                                fontWeight = FontWeight.SemiBold,
-                                slotTemplate = "100%",
-                            )
-                    }
-                    }
-                }
+                IslandPriority.PROGRESS -> com.droidbubble.app.island.activity.SlotView(
+                    spec?.compactTrailing ?: com.droidbubble.app.island.activity.Slot.Progress(null),
+                    spec, com.droidbubble.app.island.activity.SlotPlace.COMPACT_TRAILING,
+                )
 
                 IslandPriority.MEDIA -> {
                     val displayArt = media?.albumArt ?: media?.appIcon
