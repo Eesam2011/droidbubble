@@ -7,7 +7,6 @@ import com.droidbubble.app.fixtures.NotificationFixtures
 import com.droidbubble.app.island.IslandStateManager
 import com.droidbubble.app.island.LiveActivityTester
 import com.droidbubble.app.island.LiveActivityTester.Demo
-import com.droidbubble.app.island.icon.IconEffect
 import com.droidbubble.app.model.IslandSettings
 import com.droidbubble.app.model.MediaInfo
 import com.droidbubble.app.model.NotificationInfo
@@ -75,50 +74,53 @@ class LegacySpecMapperTest {
 
     @Test
     fun demoSlots() {
+        val legacy = Slot.Custom(CustomSlot.LEGACY)
         spec(Demo.CALL).let {
-            assertEquals(Slot.Icon(IslandIcon.CALL, IconEffect.Wiggle(repeatEveryMs = 2_400L)), it.compactLeading)
+            assertEquals(legacy, it.compactLeading)
+            assertEquals(legacy, it.minimal)
             assertEquals(OrderBucket.CALL, it.bucket)
             assertEquals(ExpandedPresentation.CALL, it.expanded.presentation)
             assertEquals(AccentRole.SUCCESS, it.accent)
         }
         spec(Demo.TIMER).let {
-            assertTrue(it.compactLeading is Slot.Ring)
-            assertEquals(Slot.Timer(now + 5 * 60_000L, countDown = true, pausedText = null), it.compactTrailing)
+            assertEquals(legacy, it.compactLeading)
+            assertEquals(
+                Slot.Timer(now + 5 * 60_000L, countDown = true, pausedText = null, tint = AccentRole.TIMER, rollDown = true),
+                it.compactTrailing,
+            )
             assertEquals(ExpandedPresentation.TIMER_ROW, it.expanded.presentation)
             assertEquals(AccentRole.TIMER, it.accent)
         }
         spec(Demo.STOPWATCH).let {
-            assertEquals(Slot.ClockFace(now - 83_000L, countDown = false), it.compactLeading)
+            assertEquals(Slot.Timer(now - 83_000L, countDown = false, pausedText = null, tint = AccentRole.STOPWATCH, rollDown = false), it.compactTrailing)
             assertEquals(AccentRole.STOPWATCH, it.accent)
         }
         spec(Demo.RECORDER).let {
-            assertEquals(Slot.Waveform, it.compactLeading)
-            assertEquals(Slot.Icon(IslandIcon.MIC, IconEffect.Pulse()), it.minimal)
+            assertEquals(legacy, it.minimal)
+            assertEquals(AccentRole.RECORDING, (it.compactTrailing as Slot.Timer).tint)
             assertEquals(ExpandedPresentation.RECORDING_ROW, it.expanded.presentation)
         }
         spec(Demo.TIMES_UP).let {
-            assertEquals(Slot.Icon(IslandIcon.TIMER, IconEffect.Wiggle()), it.compactLeading)
-            assertEquals(Slot.Text("Time's up", numeric = true), it.compactTrailing)
+            assertEquals(Slot.Text("Time's up", numeric = true, tint = AccentRole.WARNING, countDown = false), it.compactTrailing)
             assertTrue(it.alerting)
         }
         spec(Demo.ALARM).let {
-            assertEquals(Slot.Icon(IslandIcon.ALARM, IconEffect.Wiggle()), it.compactLeading)
-            assertEquals(Slot.Text("7:00 AM", numeric = true), it.compactTrailing)
+            assertEquals(Slot.Text("7:00 AM", numeric = true, tint = AccentRole.WARNING, countDown = false), it.compactTrailing)
         }
         spec(Demo.DOWNLOAD).let {
-            assertEquals(Slot.Image(ImageRef.AppIcon(IslandIcon.DOWNLOAD)), it.compactLeading)
+            assertEquals(legacy, it.compactLeading)
             assertEquals(Slot.Progress(0f), it.compactTrailing)
+            assertEquals(Slot.Progress(0f), it.minimal)
             assertEquals(ExpandedPresentation.PROGRESS_CARD, it.expanded.presentation)
             assertEquals(OrderBucket.PROGRESS, it.bucket)
         }
         spec(Demo.RIDE).let {
-            assertEquals(Slot.Image(ImageRef.Avatar(IslandIcon.DELIVERY)), it.compactLeading)
-            assertEquals(Slot.Text("5 min", numeric = true), it.compactTrailing)
+            // A ride's ETA rolls down
+            assertEquals(Slot.Text("5 min", numeric = true, tint = AccentRole.SUCCESS, countDown = true), it.compactTrailing)
             assertEquals(ExpandedPresentation.TRACKING_ROW, it.expanded.presentation)
         }
         spec(Demo.SCORE).let {
-            assertEquals(Slot.Icon(IslandIcon.SPORTS), it.compactLeading)
-            assertEquals(Slot.Text("2–1", numeric = true), it.compactTrailing)
+            assertEquals(Slot.Text("2–1", numeric = true, tint = AccentRole.NEUTRAL, countDown = false), it.compactTrailing)
             assertEquals(ExpandedPresentation.SCORE_ROW, it.expanded.presentation)
         }
     }
@@ -129,7 +131,8 @@ class LegacySpecMapperTest {
         val s = LegacySpecMapper.fromNotification(msg)
         assertEquals(ActivityKind.MESSAGE, s.kind)
         assertEquals(Tier.T3_BANNER, s.tier)
-        assertEquals(Slot.Custom(CustomSlot.CONTACT_AVATAR), s.compactLeading)
+        assertEquals(Slot.Custom(CustomSlot.LEGACY), s.compactLeading)
+        assertEquals(AccentRole.CONTROL, s.accent)
         assertEquals(Slot.Text("Sam"), s.compactTrailing)
         assertEquals(ExpandedPresentation.NOTIFICATION_CARD, s.expanded.presentation)
         // A message comes back on new text (B4.5)

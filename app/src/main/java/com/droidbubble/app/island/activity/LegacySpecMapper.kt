@@ -1,11 +1,8 @@
 package com.droidbubble.app.island.activity
 
-import com.droidbubble.app.island.CALL_WIGGLE
 import com.droidbubble.app.island.LiveActivityKind
 import com.droidbubble.app.island.LiveButtonStyle
 import com.droidbubble.app.island.dismissSignature
-import com.droidbubble.app.island.icon.IconEffect
-import com.droidbubble.app.island.isTimerAlert
 import com.droidbubble.app.island.layout.CompactFit
 import com.droidbubble.app.island.liveCompactText
 import com.droidbubble.app.island.parseLiveScore
@@ -65,8 +62,9 @@ object LegacySpecMapper {
             bucket = OrderBucket.PROGRESS,
             startedAt = previous?.startedAt ?: n.timestamp,
             lastSignificantAt = significantAt(n, previous),
-            accent = AccentRole.NEUTRAL,
-            compactLeading = Slot.Image(ImageRef.AppIcon(fallback = IslandIcon.DOWNLOAD)),
+            accent = AccentRole.CONTROL,
+            // The app's icon, or the download glyph filling with the progress (I3.3)
+            compactLeading = Slot.Custom(CustomSlot.LEGACY),
             compactTrailing = Slot.Progress(fraction),
             minimal = Slot.Progress(fraction),
             expanded = ExpandedSpec(ExpandedPresentation.PROGRESS_CARD, controls = controls(n)),
@@ -175,7 +173,8 @@ object LegacySpecMapper {
         LiveActivityKind.STOPWATCH -> AccentRole.STOPWATCH
         LiveActivityKind.CALL, LiveActivityKind.TRACKING -> AccentRole.SUCCESS
         LiveActivityKind.ALERT, LiveActivityKind.ALARM -> AccentRole.WARNING
-        LiveActivityKind.SPORTS, LiveActivityKind.NONE -> AccentRole.NEUTRAL
+        LiveActivityKind.SPORTS -> AccentRole.NEUTRAL
+        LiveActivityKind.NONE -> AccentRole.CONTROL
     }
 
     private fun presentationFor(n: NotificationInfo, kind: LiveActivityKind): ExpandedPresentation = when (kind) {
@@ -195,34 +194,27 @@ object LegacySpecMapper {
     private fun significantAt(n: NotificationInfo, previous: LiveActivitySpec?): Long =
         if (previous != null && previous.stateSignature == dismissSignature(n)) previous.lastSignificantAt else n.timestamp
 
-    /** Leading, trailing and minimal, the way the compact `when`s draw them today. */
+    /**
+     * Leading, trailing and minimal, the way the compact `when`s draw them today.
+     *
+     * A1.5: the leading picture and the bubble are [CustomSlot.LEGACY]: today's composables
+     * (LiveActivityCompactIcon, the timer clock face, the contact photo) with their I3 effects
+     * tied to the ring, alert and same-app signals. The trailing side is plain slot data, with the
+     * exact colour and roll direction the pill used.
+     */
     internal fun compactSlots(n: NotificationInfo, kind: LiveActivityKind): Triple<Slot, Slot, Slot> {
-        val leading: Slot = when (kind) {
-            LiveActivityKind.CALL -> Slot.Icon(IslandIcon.CALL, if (n.isIncomingCall) CALL_WIGGLE else null)
-            LiveActivityKind.RECORDING -> Slot.Waveform
-            LiveActivityKind.TIMER ->
-                if (n.liveTimerCountDown || n.liveTimerBaseMs <= 0L) Slot.Ring(n.liveTimerBaseMs, n.key)
-                else Slot.ClockFace(n.liveTimerBaseMs, countDown = false)
-            LiveActivityKind.STOPWATCH ->
-                if (n.liveTimerBaseMs > 0L) Slot.ClockFace(n.liveTimerBaseMs, n.liveTimerCountDown) else Slot.Icon(IslandIcon.TIMER)
-            LiveActivityKind.ALERT -> Slot.Icon(if (isTimerAlert(n)) IslandIcon.TIMER else IslandIcon.ALARM, IconEffect.Wiggle())
-            LiveActivityKind.ALARM -> Slot.Icon(IslandIcon.ALARM)
-            LiveActivityKind.TRACKING -> Slot.Image(ImageRef.Avatar(fallback = IslandIcon.DELIVERY))
-            LiveActivityKind.SPORTS -> Slot.Icon(IslandIcon.SPORTS)
-            LiveActivityKind.NONE ->
-                if (n.liveTimerBaseMs > 0L) Slot.ClockFace(n.liveTimerBaseMs, n.liveTimerCountDown)
-                else Slot.Custom(CustomSlot.CONTACT_AVATAR)
-        }
         val isTimedKind = kind != LiveActivityKind.NONE && kind != LiveActivityKind.CALL
+        // Recorder red, timer blue, call timer green; names and alerts stay white
+        val tint = if (kind != LiveActivityKind.NONE) accentFor(kind) else AccentRole.CONTROL
+        val rollDown = n.liveTimerCountDown || kind == LiveActivityKind.TRACKING
         val text = liveCompactText(n, kind)
         val trailing: Slot = when {
-            text != null -> Slot.Text(text, numeric = true)
-            n.liveTimerBaseMs > 0L -> Slot.Timer(n.liveTimerBaseMs, n.liveTimerCountDown, pausedText = null)
-            isTimedKind -> staticLiveTimeText(n)?.let { Slot.Text(it, numeric = true) } ?: Slot.Empty
+            text != null -> Slot.Text(text, numeric = true, tint = tint, countDown = rollDown)
+            n.liveTimerBaseMs > 0L -> Slot.Timer(n.liveTimerBaseMs, n.liveTimerCountDown, pausedText = null, tint = tint, rollDown = rollDown)
+            isTimedKind -> staticLiveTimeText(n)?.let { Slot.Text(it, numeric = true, tint = tint, countDown = rollDown) } ?: Slot.Empty
             else -> Slot.Text(CompactFit.firstName(n.title))
         }
-        // The bubble draws the recorder as a pulsing mic (slashed while paused), everything else like the pill
-        val minimal: Slot = if (kind == LiveActivityKind.RECORDING) Slot.Icon(IslandIcon.MIC, IconEffect.Pulse()) else leading
-        return Triple(leading, trailing, minimal)
+        val legacy = Slot.Custom(CustomSlot.LEGACY)
+        return Triple(legacy, trailing, legacy)
     }
 }

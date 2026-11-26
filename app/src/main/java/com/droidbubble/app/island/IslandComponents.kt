@@ -460,9 +460,12 @@ fun measureNotificationCardHeight(
  * (e.g. a voice recorder), or null when the notification has none.
  */
 @Composable
-fun rememberLiveTimerText(notification: NotificationInfo?): String? {
-    val base = notification?.liveTimerBaseMs ?: 0L
-    val countDown = notification?.liveTimerCountDown == true
+fun rememberLiveTimerText(notification: NotificationInfo?): String? =
+    rememberLiveTimerText(notification?.liveTimerBaseMs ?: 0L, notification?.liveTimerCountDown == true)
+
+/** A1.5: the same ticking text for a bare base (a Slot.Timer); null when [base] is 0. */
+@Composable
+fun rememberLiveTimerText(base: Long, countDown: Boolean): String? {
     var now by remember { mutableLongStateOf(IslandClock.wallMs()) }
     LaunchedEffect(base, countDown) {
         if (base <= 0L) return@LaunchedEffect

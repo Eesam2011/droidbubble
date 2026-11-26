@@ -45,10 +45,11 @@ enum class OrderBucket(val storedKey: String) {
 
 /**
  * The F2 / V5.1 colour role an activity's accent comes from, never a Color literal. Presentation
- * maps it: RECORDING → IslandTokens.Recording, TIMER → Timer, STOPWATCH → Stopwatch,
- * SUCCESS → Success, WARNING → Warning, INFO → Info, NEUTRAL → TextBody, MEDIA → the album accent.
+ * maps it (SlotViews' AccentRole.color()): RECORDING → IslandTokens.Recording, TIMER → Timer,
+ * STOPWATCH → Stopwatch, SUCCESS → Success, WARNING → Warning, INFO → Info, NEUTRAL → TextBody,
+ * CONTROL → ControlLight (messages, downloads), MEDIA → the album accent.
  */
-enum class AccentRole { RECORDING, TIMER, STOPWATCH, SUCCESS, WARNING, INFO, NEUTRAL, MEDIA }
+enum class AccentRole { RECORDING, TIMER, STOPWATCH, SUCCESS, WARNING, INFO, NEUTRAL, CONTROL, MEDIA }
 
 /** Where tapping the activity goes: the notification's own intent first, the app's launcher second (B6). */
 data class OpenTarget(val contentIntent: PendingIntent?, val packageName: String?) {

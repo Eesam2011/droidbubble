@@ -30,10 +30,27 @@ sealed interface Slot {
     data class Icon(val icon: IslandIcon, val effect: IconEffect? = null) : Slot
     /** Avatar, app icon or maneuver arrow. */
     data class Image(val ref: ImageRef, val shape: SlotShape = SlotShape.Circle) : Slot
-    /** [numeric] draws through RollingNumberText. */
-    data class Text(val text: String, val numeric: Boolean = false) : Slot
-    /** A ticking time counted from [baseWallMs]; [pausedText] while it stands still. */
-    data class Timer(val baseWallMs: Long, val countDown: Boolean, val pausedText: String?) : Slot
+    /**
+     * [numeric] draws through RollingNumberText, rolling down when [countDown] (null: by the
+     * value). [tint] overrides the spec's accent.
+     */
+    data class Text(
+        val text: String,
+        val numeric: Boolean = false,
+        val tint: AccentRole? = null,
+        val countDown: Boolean? = null,
+    ) : Slot
+    /**
+     * A ticking time counted from [baseWallMs]; [pausedText] while it stands still. Its digits
+     * roll down when [rollDown] (null: when it counts down). [tint] overrides the spec's accent.
+     */
+    data class Timer(
+        val baseWallMs: Long,
+        val countDown: Boolean,
+        val pausedText: String?,
+        val tint: AccentRole? = null,
+        val rollDown: Boolean? = null,
+    ) : Slot
     /** TimerRingIcon: a countdown's draining ring. */
     data class Ring(val baseWallMs: Long, val key: String) : Slot
     /** TimerClockIcon: the small clock face whose hand follows the timer. */
