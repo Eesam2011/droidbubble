@@ -90,7 +90,8 @@ object LegacySpecMapper {
         compactTrailing = Slot.Custom(CustomSlot.EQUALIZER),
         minimal = Slot.Custom(CustomSlot.MEDIA_ART),
         expanded = ExpandedSpec(ExpandedPresentation.MEDIA_CARD),
-        open = OpenTarget(null, m.packageName),
+        // The player's own screen first (its session activity), else the app (B6.3)
+        open = OpenTarget(m.sessionActivity, m.packageName),
         // A swiped-away paused session returns only when it plays again (IslandStateManager.updateMedia)
         stateSignature = m.isPlaying.hashCode(),
         payload = ActivityPayload.Media(m),

@@ -366,25 +366,14 @@ fun openAppForPriority(
     notification: NotificationInfo?,
     progress: NotificationInfo?,
 ) {
-    when (priority) {
-        IslandPriority.POP_NOTIFICATION -> {
-            if (notification != null) {
-                openTarget(context, notification.contentIntent, notification.packageName)
-                IslandStateManager.onNotificationOpened()
-            }
-        }
-        IslandPriority.PROGRESS -> {
-            if (progress != null) {
-                openTarget(context, progress.contentIntent, progress.packageName)
-            }
-        }
-        IslandPriority.MEDIA -> {
-            if (media != null) {
-                openTarget(context, media.sessionActivity, media.packageName)
-            }
-        }
-        else -> {}
+    // A1.8: the spec's open target (its own intent first, the launcher second, B6.3)
+    val spec = when (priority) {
+        IslandPriority.POP_NOTIFICATION -> notification?.let { com.droidbubble.app.island.activity.LegacySpecMapper.fromNotification(it) }
+        IslandPriority.PROGRESS -> progress?.let { com.droidbubble.app.island.activity.LegacySpecMapper.fromProgress(it) }
+        IslandPriority.MEDIA -> media?.let { com.droidbubble.app.island.activity.LegacySpecMapper.fromMedia(it, IslandClock.wallMs()) }
+        else -> null
     }
+    com.droidbubble.app.island.activity.openSpec(context, spec)
 }
 
 @Composable
@@ -870,31 +859,33 @@ fun ExpandedCardContent(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        IslandPriority.SCREEN_RECORDING -> {
-            ExpandedRecordingView(recording, onCollapse, scale)
-        }
+        // A1.8: the card comes from the spec's presentation (ExpandedSpecContent picks today's
+        // composable for it); a missing notification or media keeps the old empty views
+        IslandPriority.SCREEN_RECORDING -> com.droidbubble.app.island.activity.ExpandedSpecContent(
+            remember(recording) { com.droidbubble.app.island.activity.LegacySpecMapper.fromRecording(recording, IslandClock.wallMs()) },
+            onCollapse, scale,
+        )
         IslandPriority.POP_NOTIFICATION -> {
-            ExpandedNotificationView(notification, onCollapse, scale)
+            val spec = remember(notification) { notification?.let { com.droidbubble.app.island.activity.LegacySpecMapper.fromNotification(it) } }
+            if (spec != null) com.droidbubble.app.island.activity.ExpandedSpecContent(spec, onCollapse, scale)
+            else ExpandedNotificationView(null, onCollapse, scale)
         }
         IslandPriority.PROGRESS -> {
-            ExpandedProgressView(notification, onCollapse, scale)
+            val spec = remember(notification) { notification?.let { com.droidbubble.app.island.activity.LegacySpecMapper.fromProgress(it) } }
+            if (spec != null) com.droidbubble.app.island.activity.ExpandedSpecContent(spec, onCollapse, scale)
+            else ExpandedProgressView(null, onCollapse, scale)
         }
         IslandPriority.MEDIA -> {
-            ExpandedMediaView(media, onCollapse, scale)
+            val spec = remember(media) { media?.let { com.droidbubble.app.island.activity.LegacySpecMapper.fromMedia(it, IslandClock.wallMs()) } }
+            if (spec != null) com.droidbubble.app.island.activity.ExpandedSpecContent(spec, onCollapse, scale)
+            else ExpandedMediaView(null, onCollapse, scale)
         }
-        IslandPriority.FLASHLIGHT -> {
-            ExpandedFlashlightView(
-                level = flashlightLevel,
-                onSetLevel = { newLevel ->
-                    IslandStateManager.setFlashlightBrightness(newLevel)
-                },
-                onTurnOff = {
-                    IslandStateManager.turnOffFlashlight()
-                },
-                onCollapse = onCollapse,
-                scale = scale
-            )
-        }
+        IslandPriority.FLASHLIGHT -> com.droidbubble.app.island.activity.ExpandedSpecContent(
+            remember(flashlightLevel, maxFlashlightLevel) {
+                com.droidbubble.app.island.activity.LegacySpecMapper.fromTorch(flashlightLevel, maxFlashlightLevel, IslandClock.wallMs())
+            },
+            onCollapse, scale,
+        )
         IslandPriority.IDLE -> {
             LaunchedEffect(Unit) {
                 onCollapse()
