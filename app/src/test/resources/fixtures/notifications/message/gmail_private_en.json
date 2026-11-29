@@ -5,6 +5,10 @@
   "category": "email",
   "importance": 3,
   "visibility": 0,
+  "publicVersion": {
+    "android.title": "Gmail",
+    "android.text": "1 new message"
+  },
   "flags": [
     "AUTO_CANCEL"
   ],

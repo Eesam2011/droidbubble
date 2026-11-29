@@ -225,13 +225,18 @@ class IslandOverlayService : Service() {
                 return
             }
             if (action == Intent.ACTION_USER_PRESENT) {
-                IslandStateManager.setDeviceLocked(false)
+                // A5.1: one pure rule for the lock state (LockStateMachine)
+                IslandStateManager.setDeviceLocked(
+                    com.droidbubble.app.island.activity.privacy.LockStateMachine.next(IslandStateManager.isDeviceLocked.value, com.droidbubble.app.island.activity.privacy.LockStateMachine.Event.USER_PRESENT, null)
+                )
                 IslandStateManager.triggerUnlockEvent()
                 return
             }
             if (action == Intent.ACTION_SCREEN_OFF) {
                 val km = context?.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-                IslandStateManager.setDeviceLocked(km?.isKeyguardLocked ?: true)
+                IslandStateManager.setDeviceLocked(
+                    com.droidbubble.app.island.activity.privacy.LockStateMachine.next(IslandStateManager.isDeviceLocked.value, com.droidbubble.app.island.activity.privacy.LockStateMachine.Event.SCREEN_OFF, km?.isKeyguardLocked)
+                )
                 // The lock screen belongs to systemui (ignored), so forget the last app: its
                 // notifications arriving while locked must still show
                 IslandStateManager.setForegroundPackage(null)
@@ -239,7 +244,7 @@ class IslandOverlayService : Service() {
             }
             if (action == Intent.ACTION_SCREEN_ON) {
                 val km = context?.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-                val locked = km?.isKeyguardLocked == true
+                val locked = com.droidbubble.app.island.activity.privacy.LockStateMachine.next(IslandStateManager.isDeviceLocked.value, com.droidbubble.app.island.activity.privacy.LockStateMachine.Event.SCREEN_ON, km?.isKeyguardLocked)
                 IslandStateManager.setDeviceLocked(locked)
                 if (km != null && !locked) {
                     IslandStateManager.triggerUnlockEvent()
@@ -407,6 +412,7 @@ class IslandOverlayService : Service() {
         if (km != null) {
             IslandStateManager.setDeviceLocked(km.isKeyguardLocked)
         }
+        registerLockScreenPolicyObserver()
         lifecycleOwner.performRestore(null)
         lifecycleOwner.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         lifecycleOwner.handleLifecycleEvent(Lifecycle.Event.ON_START)
@@ -1115,7 +1121,36 @@ class IslandOverlayService : Service() {
         }
     }
 
+    // A5.1: the phone's lock-screen notification settings ("show notifications", "sensitive
+    // content"), hidden Settings.Secure keys [M], kept current by an observer
+    private var lockPolicyObserver: android.database.ContentObserver? = null
+
+    private fun readLockScreenPolicy() {
+        val policy = com.droidbubble.app.island.activity.privacy.LockScreenPolicyHolder.read { key ->
+            runCatching { android.provider.Settings.Secure.getInt(contentResolver, key) }.getOrNull()
+        }
+        com.droidbubble.app.island.activity.privacy.LockScreenPolicyHolder.set(policy)
+    }
+
+    private fun registerLockScreenPolicyObserver() {
+        readLockScreenPolicy()
+        val observer = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) = readLockScreenPolicy()
+        }
+        runCatching {
+            for (key in listOf(
+                com.droidbubble.app.island.activity.privacy.LockScreenPolicyHolder.KEY_SHOW,
+                com.droidbubble.app.island.activity.privacy.LockScreenPolicyHolder.KEY_PRIVATE,
+            )) {
+                contentResolver.registerContentObserver(android.provider.Settings.Secure.getUriFor(key), false, observer)
+            }
+            lockPolicyObserver = observer
+        }
+    }
+
     override fun onDestroy() {
+        lockPolicyObserver?.let { runCatching { contentResolver.unregisterContentObserver(it) } }
+        lockPolicyObserver = null
         super.onDestroy()
         runCatching { getSystemService(android.hardware.display.DisplayManager::class.java)?.unregisterDisplayListener(displayListener) }
         com.droidbubble.app.island.IslandA11y.unregister()

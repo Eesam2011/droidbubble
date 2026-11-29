@@ -175,6 +175,11 @@ object LegacyAdapter : NotificationAdapter {
             isAlert = isAlert,
             isPromoted = isPromoted,
             shortCriticalText = shortCriticalText,
+            visibility = com.droidbubble.app.island.activity.privacy.effectiveVisibility(
+                n.visibility, n.channelLockscreenVisibility, n.lockscreenOverride,
+            ),
+            publicTitle = n.publicTitle?.takeIf { it.isNotBlank() },
+            publicText = n.publicText?.takeIf { it.isNotBlank() },
         )
         // A1.1: classify here, on the parser thread (B10), so the regexes never run on main
         info.kind

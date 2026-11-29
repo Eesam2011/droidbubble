@@ -97,6 +97,13 @@ object NotificationFixtures {
         if (json.optBoolean("fullScreenIntent", false)) builder.setFullScreenIntent(pendingIntent(context, "$name.fullScreen"), true)
         if (json.optBoolean("contentIntent", true)) builder.setContentIntent(pendingIntent(context, "$name.content"))
         if (json.has("visibility")) builder.setVisibility(json.getInt("visibility"))
+        // A5.1: the redacted version shown on the lock screen ({"android.title": …, "android.text": …})
+        json.optJSONObject("publicVersion")?.let { pv ->
+            val public = Notification.Builder(context, channelId).setSmallIcon(android.R.drawable.ic_dialog_info)
+            pv.optStringOrNull("android.title")?.let { public.setContentTitle(it) }
+            pv.optStringOrNull("android.text")?.let { public.setContentText(it) }
+            builder.setPublicVersion(public.build())
+        }
 
         val notification = builder.build()
         extrasJson?.let { overlay(notification.extras, it) }

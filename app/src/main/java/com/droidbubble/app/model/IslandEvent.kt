@@ -86,7 +86,13 @@ data class NotificationInfo(
     // Android 16 promoted ongoing notification ("Live Update")
     val isPromoted: Boolean = false,
     // Android 16 short status chip text ("5 min", "Arriving") for live updates
-    val shortCriticalText: String? = null
+    val shortCriticalText: String? = null,
+    // A5.1: lock-screen visibility (Notification.VISIBILITY_*: PUBLIC 1, PRIVATE 0, SECRET -1; the
+    // strictest of the notification's, its channel's and the user's per-app choice) and the
+    // publicVersion's title and text, shown instead while the phone is locked
+    val visibility: Int = 1,
+    val publicTitle: String? = null,
+    val publicText: String? = null
 ) {
     val hasProgress: Boolean
         get() = maxProgress > 0 || isIndeterminate || (progress >= 0 && maxProgress > 0)

@@ -27,6 +27,9 @@ object SnapshotReader {
         lowImportance: Boolean,
         iconName: (Notification.Action) -> String?,
         sdk: Int = Build.VERSION.SDK_INT,
+        /** A5.1: from the ranking, read on main with the importance. */
+        channelLockscreenVisibility: Int? = null,
+        lockscreenOverride: Int? = null,
     ): NotificationSnapshot {
         val n = sbn.notification
         val extras: Bundle = n.extras ?: Bundle()
@@ -97,6 +100,11 @@ object SnapshotReader {
                     )
                 }
             },
+            visibility = field("visibility", 1) { n.visibility },
+            publicTitle = field("publicTitle", null) { n.publicVersion?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString() },
+            publicText = field("publicText", null) { n.publicVersion?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString() },
+            channelLockscreenVisibility = channelLockscreenVisibility,
+            lockscreenOverride = lockscreenOverride,
         )
     }
 }

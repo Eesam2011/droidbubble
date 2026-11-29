@@ -46,6 +46,7 @@ object LegacySpecMapper {
             minimal = minimal,
             expanded = ExpandedSpec(presentationFor(n, legacy), controls = controls(n)),
             open = OpenTarget(n.contentIntent, n.packageName),
+            privacy = PrivacySpec(n.visibility, n.publicTitle, n.publicText),
             stateSignature = dismissSignature(n),
             payload = ActivityPayload.Notification(n),
         )
@@ -69,6 +70,7 @@ object LegacySpecMapper {
             minimal = Slot.Progress(fraction),
             expanded = ExpandedSpec(ExpandedPresentation.PROGRESS_CARD, controls = controls(n)),
             open = OpenTarget(n.contentIntent, n.packageName),
+            privacy = PrivacySpec(n.visibility, n.publicTitle, n.publicText),
             // A dismissed download stays gone while it ticks, until the app removes it (as before A1.4)
             stateSignature = 0,
             payload = ActivityPayload.Notification(n),

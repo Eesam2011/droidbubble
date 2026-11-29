@@ -1,5 +1,6 @@
 package com.droidbubble.app.island.activity
 
+import com.droidbubble.app.island.activity.privacy.LockContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

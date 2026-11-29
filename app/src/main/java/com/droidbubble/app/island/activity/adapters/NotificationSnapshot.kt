@@ -53,6 +53,15 @@ data class NotificationSnapshot(
     val hangUpIntent: PendingIntent?,
     /** Every action with a title, in order. */
     val actions: List<ActionSnapshot>,
+    /** A5.1: Notification.visibility (PUBLIC 1, PRIVATE 0, SECRET -1). */
+    val visibility: Int = 1,
+    /** A5.1: the publicVersion's title and text, if the app gave one. */
+    val publicTitle: String? = null,
+    val publicText: String? = null,
+    /** A5.1: NotificationChannel.getLockscreenVisibility() (-1000 = no override). */
+    val channelLockscreenVisibility: Int? = null,
+    /** A5.1: Ranking.getLockscreenVisibilityOverride(), the user's per-app choice (-1000 = none). */
+    val lockscreenOverride: Int? = null,
 )
 
 /** A3.1: the parts read only for a notification an adapter keeps. */

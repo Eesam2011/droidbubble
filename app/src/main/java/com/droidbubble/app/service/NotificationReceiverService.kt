@@ -100,6 +100,16 @@ class NotificationReceiverService : NotificationListenerService() {
             ranking.importance < android.app.NotificationManager.IMPORTANCE_DEFAULT
     }
 
+    /**
+     * A5.1: the channel's lock-screen visibility and the user's per-app override from the ranking
+     * (main thread, with the importance). Null when there is no ranking (tests, early posts).
+     */
+    private fun lockscreenVisibilities(key: String): Pair<Int?, Int?> = runCatching {
+        val ranking = Ranking()
+        if (currentRanking?.getRanking(key, ranking) != true) return@runCatching null to null
+        ranking.channel?.lockscreenVisibility to ranking.lockscreenVisibilityOverride
+    }.getOrDefault(null to null)
+
     private var mediaSessionManager: MediaSessionManager? = null
     private var activeMediaController: MediaController? = null
     private val controllerCallbacks = mutableMapOf<MediaController, MediaController.Callback>()
@@ -1277,9 +1287,10 @@ class NotificationReceiverService : NotificationListenerService() {
         val settings = currentSettings
         val foreground = IslandStateManager.foregroundPackage.value
         val lowImportance = isLowImportance(key)
+        val lockVisibility = lockscreenVisibilities(key)
         serviceScope.launch(parserDispatcher) {
             val result = try {
-                buildNotificationInfo(sbn, notification, extras, settings, foreground, lowImportance)
+                buildNotificationInfo(sbn, notification, extras, settings, foreground, lowImportance, lockVisibility)
             } catch (t: Throwable) {
                 if (t is kotlin.coroutines.cancellation.CancellationException) throw t
                 CrashLog.nonFatal("parse:${sbn.packageName}", t)
@@ -1344,8 +1355,12 @@ class NotificationReceiverService : NotificationListenerService() {
         settings: IslandSettings,
         foregroundPackage: String?,
         lowImportance: Boolean,
+        lockVisibility: Pair<Int?, Int?> = null to null,
     ): ParseResult {
-        val snapshot = SnapshotReader.read(sbn, lowImportance, iconName = ::actionIconName)
+        val snapshot = SnapshotReader.read(
+            sbn, lowImportance, iconName = ::actionIconName,
+            channelLockscreenVisibility = lockVisibility.first, lockscreenOverride = lockVisibility.second,
+        )
         val ctx = AdapterContext(
             settings = settings,
             foregroundPackage = foregroundPackage,
