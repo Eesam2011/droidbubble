@@ -46,9 +46,24 @@ data class Arbitration(
     /** The primary, when it may open the card by itself (T0, or an alerting update). */
     val autoExpand: ActivityId?,
     val reasons: Map<ActivityId, Reason>,
+    /** A2.3: the banner peeking right now (primary or secondary), for D2's alert bump. */
+    val peek: ActivityId? = null,
 ) {
     /** Everything ranked, primary first (glances not included). */
     val ranked: List<LiveActivitySpec> get() = listOfNotNull(primary, secondary) + overflow
+
+    /**
+     * A2.4: the secondary place cycled [rotation] steps through itself and the overflow (the "+N"
+     * counter's tap). The primary never moves; with nothing in overflow nothing changes.
+     */
+    fun rotated(rotation: Int): Arbitration {
+        val cycle = listOfNotNull(secondary) + overflow
+        if (cycle.size < 2) return this
+        val k = rotation.mod(cycle.size)
+        if (k == 0) return this
+        val turned = cycle.drop(k) + cycle.take(k)
+        return copy(secondary = turned.first(), overflow = turned.drop(1))
+    }
 
     companion object {
         val Empty = Arbitration(null, null, emptyList(), null, null, emptyMap())
@@ -139,6 +154,7 @@ fun arbitrate(input: ArbiterInput): Arbitration {
         glance = glance,
         autoExpand = primary?.takeIf { it.alerting }?.id,
         reasons = reasons,
+        peek = peek?.id?.takeIf { id -> ranked.take(2).any { it.id == id } },
     )
 }
 

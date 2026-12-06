@@ -223,4 +223,57 @@ class ArbiterTest {
         val newer = timer("a", 5L).copy(startedAt = 2L)
         assertEquals(older, run(newer, older).primary)
     }
+
+    // A2.3: a peeking message
+
+    @Test
+    fun peekingMessage_takesSecondary_neverPrimaryOverALiveActivity() {
+        val a = run(ongoingCall, media, download("d", last = 5L), message(), peek = Peek(ActivityId("msg"), untilMs = 5_000L))
+        assertEquals(ongoingCall, a.primary)
+        assertEquals("msg", a.secondary?.id?.value)
+        assertEquals(ActivityId("msg"), a.peek)
+    }
+
+    @Test
+    fun peekOver_messageSettlesToItsRank() {
+        val a = run(ongoingCall, media, download("d", last = 5L), message(), peek = Peek(ActivityId("msg"), untilMs = 500L))
+        assertEquals(media, a.secondary)
+        assertTrue(a.overflow.any { it.id.value == "msg" })
+        assertNull(a.peek)
+    }
+
+    @Test
+    fun peekingMessage_aloneIsPrimary() {
+        val a = run(message(), peek = Peek(ActivityId("msg"), untilMs = 5_000L))
+        assertEquals("msg", a.primary?.id?.value)
+        assertEquals(ActivityId("msg"), a.peek)
+    }
+
+    @Test
+    fun peek_neverCoversARingingCall() {
+        val a = run(ringingCall, message(), peek = Peek(ActivityId("msg"), untilMs = 5_000L))
+        assertEquals(ringingCall, a.primary)
+    }
+
+    // A2.4: rotating the secondary through the overflow
+
+    @Test
+    fun rotation_cyclesSecondaryThroughOverflow_primaryStays() {
+        val a = run(timer("t", last = 9L), media, download("d", last = 5L), message())
+        val cycle = listOfNotNull(a.secondary) + a.overflow
+        assertEquals(3, cycle.size)
+        val once = a.rotated(1)
+        assertEquals(a.primary, once.primary)
+        assertEquals(cycle[1], once.secondary)
+        assertEquals(listOf(cycle[2], cycle[0]), once.overflow)
+        assertEquals(cycle[0], a.rotated(3).secondary)
+        assertEquals(cycle[2], a.rotated(-1).secondary)
+        assertEquals(a.overflow.size, once.overflow.size)
+    }
+
+    @Test
+    fun rotation_withoutOverflow_changesNothing() {
+        val a = run(ongoingCall, media)
+        assertEquals(a, a.rotated(1))
+    }
 }

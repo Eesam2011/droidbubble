@@ -1,9 +1,11 @@
 package com.droidbubble.app.island.scene
 
+import com.droidbubble.app.island.activity.ActivityId
 import com.droidbubble.app.island.activity.ArbiterInput
 import com.droidbubble.app.island.activity.Arbitration
 import com.droidbubble.app.island.activity.LegacySpecMapper
 import com.droidbubble.app.island.activity.LiveActivitySpec
+import com.droidbubble.app.island.activity.Peek
 import com.droidbubble.app.island.activity.arbitrate
 import com.droidbubble.app.island.activity.bucketOrderOf
 import com.droidbubble.app.island.activity.legacyPriority
@@ -42,6 +44,11 @@ fun arbitrateSlots(inputs: IslandInputs, settings: IslandSettings, visible: Visi
             now = 0L,
             bucketOrder = bucketOrderOf(settings.featurePriorities),
             priorityApps = settings.priorityApps,
+            // A2.3: a message popping in peeks into the secondary place; it never takes primary
+            // from something ongoing (the tiers already rank it after them)
+            peek = inputs.notification
+                ?.takeIf { visible.notification && inputs.isPopIn }
+                ?.let { Peek(ActivityId.notification(it.key), untilMs = Long.MAX_VALUE) },
         )
     )
 }
