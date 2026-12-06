@@ -21,3 +21,6 @@ local.properties
 *.keystore
 keystore.properties
 recordings/
+
+# Claude Code local data (worktrees, settings)
+.claude/
