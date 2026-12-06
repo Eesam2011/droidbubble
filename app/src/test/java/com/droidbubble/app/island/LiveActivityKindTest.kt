@@ -200,4 +200,13 @@ class LiveActivityKindTest {
         assertEquals("12:04", staticLiveTimeText(n(title = "12:04")))
         assertNull(staticLiveTimeText(n(title = "Recording")))
     }
+
+    @Test
+    fun appTimerSubtitle_usesTheNotificationsOwnWords() {
+        assertEquals("End of session at 6:20 PM", appTimerSubtitle(n(app = "Focus", title = "End of session at 6:20 PM"), "Timer"))
+        // A title that is only the time or only the app's name falls through to the text
+        assertEquals("Deep work", appTimerSubtitle(n(app = "Focus", title = "40:34", text = "Deep work"), "Timer"))
+        assertEquals("Deep work", appTimerSubtitle(n(app = "Focus", title = "Focus", text = "Deep work"), "Timer"))
+        assertEquals("Timer", appTimerSubtitle(n(app = "Focus", title = "", text = ""), "Timer"))
+    }
 }

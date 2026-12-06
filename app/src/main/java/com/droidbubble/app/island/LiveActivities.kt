@@ -81,6 +81,18 @@ import androidx.compose.ui.text.style.TextAlign
 import com.droidbubble.app.model.NotificationAction
 import com.droidbubble.app.model.NotificationInfo
 import com.droidbubble.app.model.parseTimerTextMillis
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.State
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
@@ -503,13 +515,17 @@ fun RollingNumberText(
     val speaks = LocalNumbersSpoken.current
     val spoken = if (!speaks) null else spokenText ?: remember(text, resources) { spokenClock(resources, text) } ?: text
     if (text.length > maxRollLength || text.none { it.isDigit() }) {
+        // Words ("Time's up", "Boarding") that don't fit fade out at their end, like a name in
+        // the pill, never "…"
+        var overflows by remember(text) { mutableStateOf(false) }
         Text(
-            text = text, style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+            text = text, style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+            onTextLayout = { overflows = it.hasVisualOverflow },
             modifier = when {
                 spoken == null -> modifier.clearAndSetSemantics {}
                 spoken != text -> modifier.semantics { contentDescription = spoken }
                 else -> modifier
-            }
+            }.fadeEndWhen({ overflows }, FADING_NAME_EDGE)
         )
         return
     }
@@ -1036,6 +1052,197 @@ fun LiveTimerRow(
 }
 
 /**
+ * The line under the app's name on [LiveAppTimerRow]: the notification's own words ("End of
+ * session at 6:20 PM"), skipping a line that is only the time or only the app's name again.
+ */
+internal fun appTimerSubtitle(n: NotificationInfo, fallback: String): String =
+    listOf(n.title, n.text).map { it.trim() }.firstOrNull { line ->
+        line.isNotEmpty() && parseTimerTextMillis(line) == null &&
+            !line.equals(n.appName.trim(), ignoreCase = true) && !line.equals("Paused", ignoreCase = true)
+    } ?: fallback
+
+/**
+ * Timer / stopwatch card for an app other than the clock: the app's icon inside a ring of the
+ * time left, the app's name over its own line, and the big time at the trailing end. A line too
+ * long for the card fades out at its end instead of breaking off with "…".
+ */
+@Composable
+fun LiveAppTimerRow(
+    notification: NotificationInfo,
+    timeText: String,
+    accent: Color,
+    isPaused: Boolean,
+    scale: Float,
+    onOpen: () -> Unit,
+    onPauseResume: (() -> Unit)?,
+    onCancel: (() -> Unit)?,
+    fallbackLabel: String = "Timer"
+) {
+    val layout = rememberLiveLayout(scale)
+    val appName = notification.appName.ifBlank { fallbackLabel }
+    val subtitle = remember(notification.title, notification.text, notification.appName) {
+        appTimerSubtitle(notification, fallbackLabel)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .liveCardPadding(layout),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clickable(onClick = onOpen),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AppIconTimerRing(notification = notification, size = layout.control, color = accent)
+            Spacer(modifier = Modifier.width(layout.gap))
+            Column(modifier = Modifier.weight(1f)) {
+                FadeEndText(
+                    text = appName,
+                    color = IslandTokens.TextPrimary,
+                    fontSize = layout.titleSize,
+                    lineHeight = layout.titleLineHeight,
+                    fontWeight = FontWeight.SemiBold
+                )
+                FadeEndText(
+                    text = subtitle,
+                    color = IslandTokens.TextSecondary,
+                    fontSize = layout.labelSize,
+                    lineHeight = layout.labelLineHeight,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Spacer(modifier = Modifier.width(layout.gap))
+            RollingNumberText(
+                text = timeText,
+                color = if (isPaused && onPauseResume != null) accent.copy(alpha = 0.6f) else accent,
+                fontSize = layout.heroSize,
+                lineHeight = layout.heroLineHeight,
+                lineHeightStyle = layout.heroLineHeightStyle,
+                fontWeight = FontWeight.Medium,
+                countDown = notification.liveTimerCountDown
+            )
+        }
+        // One trailing control at most, so the name keeps its room: pause / resume, else cancel
+        when {
+            onPauseResume != null -> {
+                Spacer(modifier = Modifier.width(layout.gap))
+                LiveRoundButton(
+                    icon = if (isPaused) IslandIcons.Play else IslandIcons.Pause,
+                    contentDescription = if (isPaused) "Resume" else "Pause",
+                    morph = MorphShapes.PlayPause to !isPaused,
+                    accent = accent,
+                    size = layout.control,
+                    style = LiveButtonStyle.TINTED,
+                    onClick = onPauseResume
+                )
+            }
+            onCancel != null -> {
+                Spacer(modifier = Modifier.width(layout.gap))
+                LiveRoundButton(
+                    icon = IslandIcons.Close,
+                    contentDescription = "Cancel",
+                    accent = accent,
+                    size = layout.control,
+                    style = LiveButtonStyle.GLASS,
+                    iconScale = 0.42f,
+                    onClick = onCancel
+                )
+            }
+            else -> Spacer(modifier = Modifier.width(layout.margin * 0.5f))
+        }
+    }
+}
+
+/** How wide the fade at the end of a too-long line is. */
+private val FADE_END_WIDTH = 28.dp
+
+/**
+ * One line of text that, when it doesn't fit, fades to nothing at its trailing end (the right,
+ * or the left in a right-to-left language) instead of ending in "…". Short lines draw as usual.
+ */
+@Composable
+private fun FadeEndText(
+    text: String,
+    color: Color,
+    fontSize: TextUnit,
+    lineHeight: TextUnit,
+    fontWeight: FontWeight,
+    modifier: Modifier = Modifier
+) {
+    var overflows by remember(text) { mutableStateOf(false) }
+    Text(
+        text = text,
+        color = color,
+        fontSize = fontSize,
+        lineHeight = lineHeight,
+        fontWeight = fontWeight,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
+        onTextLayout = { overflows = it.hasVisualOverflow },
+        modifier = modifier
+            .fillMaxWidth()
+            .fadeEndWhen({ overflows }, FADE_END_WIDTH)
+    )
+}
+
+/**
+ * While [overflows] is true, the content fades to clear over the last [width] at its trailing
+ * end (the right, or the left in a right-to-left language). Pair it with `TextOverflow.Clip`.
+ */
+@Composable
+internal fun Modifier.fadeEndWhen(overflows: () -> Boolean, width: Dp): Modifier {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return this
+        .graphicsLayer {
+            // The fade erases what's under it, so it needs a layer of its own
+            compositingStrategy = if (overflows()) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+        }
+        .drawWithContent {
+            drawContent()
+            if (!overflows()) return@drawWithContent
+            val fade = width.toPx().coerceAtMost(size.width / 2f)
+            val brush = if (rtl) {
+                Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = fade)
+            } else {
+                Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - fade, endX = size.width)
+            }
+            drawRect(brush = brush, blendMode = BlendMode.DstIn)
+        }
+}
+
+/**
+ * The app's icon with the time ring around it: a countdown's ring drains as the time runs out,
+ * a stopwatch's fills once a minute. Without an icon, the timer glyph sits inside instead.
+ */
+@Composable
+fun AppIconTimerRing(notification: NotificationInfo, size: Dp, color: Color) {
+    val fraction = rememberTimerRingFraction(notification)
+    val icon = notification.iconBitmap
+    Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.size(size)) {
+            drawTimerRing(fraction.value, color, stroke = this.size.minDimension * 0.075f)
+        }
+        // The icon sits inside the ring with a hairline of black between them
+        val inner = size * 0.70f
+        if (icon != null) {
+            Image(
+                bitmap = remember(icon) { icon.asImageBitmap() },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(inner)
+                    .clip(CircleShape)
+            )
+        } else {
+            Icon(IslandIcons.Timer, contentDescription = null, tint = color, modifier = Modifier.size(inner * 0.72f))
+        }
+    }
+}
+
+/**
  * Expanded card for a live activity (recorder, timer, stopwatch, alarm, alert, ride / delivery /
  * flight, live score). Buttons fire the notification's own actions; the card stays until the app
  * ends the activity or the user swipes it away.
@@ -1092,7 +1299,21 @@ fun LiveActivityNotificationView(notification: NotificationInfo, kind: LiveActiv
             val score = remember(notification) { parseLiveScore(notification) }
             if (score != null) LiveScoreRow(score, scale, onOpen = open) else LiveTrackingRow(notification, scale, onOpen = open)
         }
-        else -> LiveTimerRow(
+        // A countdown / stopwatch from any app but the clock (focus blockers, workouts, parking):
+        // the card leads with whose it is, since "40:34" alone doesn't say
+        else -> if (!isClockPackage(notification.packageName) && "clock" !in notification.appName.lowercase()) {
+            LiveAppTimerRow(
+                notification = notification,
+                timeText = timeText,
+                accent = LiveActivityColors.accentFor(kind),
+                isPaused = isPaused,
+                scale = scale,
+                onOpen = open,
+                onPauseResume = fire(controls.pauseResume),
+                onCancel = fire(controls.stop),
+                fallbackLabel = if (kind == LiveActivityKind.STOPWATCH) "Stopwatch" else "Timer"
+            )
+        } else LiveTimerRow(
             timeText = timeText,
             label = when {
                 kind == LiveActivityKind.STOPWATCH -> "Stopwatch"
@@ -1462,14 +1683,42 @@ private fun TeamBadge(team: String, layout: LiveLayout) {
  */
 @Composable
 fun TimerRingIcon(notification: NotificationInfo, size: Dp, color: Color) {
+    val fraction = rememberTimerRingFraction(notification)
+    Canvas(modifier = Modifier.size(size)) {
+        drawTimerRing(fraction.value, color, stroke = this.size.minDimension * 0.16f)
+    }
+}
+
+/**
+ * How full a timer's ring is, 0..1. A countdown (or a paused timer) shows the share of its time
+ * that is left; a running stopwatch sweeps once a minute. One linear tween per second.
+ */
+@Composable
+fun rememberTimerRingFraction(notification: NotificationInfo): State<Float> {
     val base = notification.liveTimerBaseMs
+    val countDown = notification.liveTimerCountDown || base <= 0L
     val pausedRemaining = remember(notification) {
         parseTimerTextMillis(notification.text) ?: parseTimerTextMillis(notification.title)
     }
     fun remainingNow(): Long = if (base > 0L) (base - IslandClock.wallMs()).coerceAtLeast(0L) else pausedRemaining ?: 0L
-    val fraction = remember { Animatable(1f) }
+    fun minuteShare(elapsed: Long): Float = (elapsed.coerceAtLeast(0L) % 60_000L) / 60_000f
+    val fraction = remember { Animatable(if (countDown) 1f else 0f) }
     val motion = LocalIslandMotion.current
-    LaunchedEffect(notification.key, base, pausedRemaining) {
+    LaunchedEffect(notification.key, base, pausedRemaining, countDown) {
+        if (!countDown) {
+            // Stopwatch: base is when it started
+            while (true) {
+                val elapsed = IslandClock.wallMs() - base
+                fraction.snapTo(minuteShare(elapsed))
+                val next = minuteShare(elapsed + 1000L)
+                if (next < fraction.value) {
+                    // The minute rolls over: finish the lap, then start again from empty
+                    fraction.animateTo(1f, motion.tween(MotionTween.COUNTDOWN_TICK))
+                } else {
+                    fraction.animateTo(next, motion.tween(MotionTween.COUNTDOWN_TICK))
+                }
+            }
+        }
         val total = CountdownTotals.totalFor(notification.key, remainingNow())
         fraction.snapTo((remainingNow().toFloat() / total).coerceIn(0f, 1f))
         if (base <= 0L) return@LaunchedEffect
@@ -1478,21 +1727,23 @@ fun TimerRingIcon(notification: NotificationInfo, size: Dp, color: Color) {
             fraction.animateTo(next, motion.tween(MotionTween.COUNTDOWN_TICK))
         }
     }
-    Canvas(modifier = Modifier.size(size)) {
-        val stroke = this.size.minDimension * 0.16f
-        val inset = stroke / 2f
-        val arcSize = androidx.compose.ui.geometry.Size(this.size.width - stroke, this.size.height - stroke)
-        drawCircle(color = color.copy(alpha = 0.25f), radius = this.size.minDimension / 2f - inset, style = Stroke(width = stroke))
-        drawArc(
-            color = color,
-            startAngle = -90f,
-            sweepAngle = 360f * fraction.value,
-            useCenter = false,
-            topLeft = Offset(inset, inset),
-            size = arcSize,
-            style = Stroke(width = stroke, cap = StrokeCap.Round)
-        )
-    }
+    return fraction.asState()
+}
+
+/** A dim full track with the [fraction] arc over it, from 12 o'clock clockwise, inside the bounds. */
+fun DrawScope.drawTimerRing(fraction: Float, color: Color, stroke: Float) {
+    val inset = stroke / 2f
+    val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+    drawCircle(color = color.copy(alpha = 0.25f), radius = size.minDimension / 2f - inset, style = Stroke(width = stroke))
+    drawArc(
+        color = color,
+        startAngle = -90f,
+        sweepAngle = 360f * fraction,
+        useCenter = false,
+        topLeft = Offset(inset, inset),
+        size = arcSize,
+        style = Stroke(width = stroke, cap = StrokeCap.Round)
+    )
 }
 
 /** Leading icon of the compact pill for a live activity. */

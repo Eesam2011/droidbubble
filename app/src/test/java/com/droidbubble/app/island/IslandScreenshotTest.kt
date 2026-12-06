@@ -67,6 +67,17 @@ class IslandScreenshotTest {
 
     @Test fun timerPill() = shot("timer_pill") { IslandStateManager.updateNotification(IslandFixtures.timer) }
 
+    // "Time's up" fades out at its end when the pill is short of room, never "…"
+    @Test fun timesUpPill() = shot("times_up_pill") {
+        IslandStateManager.updateNotification(IslandFixtures.timesUp)
+        IslandStateManager.collapse()
+    }
+
+    @Test fun timesUpPillLargeFont() = shot("times_up_pill", variant = "font_2_0", font = 2f) {
+        IslandStateManager.updateNotification(IslandFixtures.timesUp)
+        IslandStateManager.collapse()
+    }
+
     @Test fun recorderPill() = shot("recorder_pill") { IslandStateManager.updateNotification(IslandFixtures.recorder) }
 
     @Test fun downloadPill() = shot("download_pill") { IslandStateManager.updateProgress(IslandFixtures.progress(40)) }
@@ -120,6 +131,16 @@ class IslandScreenshotTest {
 
     @Test fun expandedTimer() = shot("expanded_timer") {
         IslandStateManager.updateNotification(IslandFixtures.timer)
+        IslandStateManager.expand(IslandPriority.POP_NOTIFICATION)
+    }
+
+    @Test fun expandedAppTimer() = shot("expanded_app_timer") {
+        IslandStateManager.updateNotification(IslandFixtures.appTimer())
+        IslandStateManager.expand(IslandPriority.POP_NOTIFICATION)
+    }
+
+    @Test fun expandedAppTimerLongLine() = shot("expanded_app_timer", variant = "long_line") {
+        IslandStateManager.updateNotification(IslandFixtures.appTimer("Your session ends at 6:20:34 PM, stay focused and keep going"))
         IslandStateManager.expand(IslandPriority.POP_NOTIFICATION)
     }
 

@@ -75,6 +75,19 @@ object IslandFixtures {
             actions = listOf(NotificationAction("Pause", null), NotificationAction("Cancel", null))
         )
 
+    /** A focus app's session countdown: not the clock, no controls, its own words as the title. */
+    fun appTimer(title: String = "End of session at 6:20 PM") = NotificationInfo(
+        key = "focus",
+        packageName = "com.example.focus",
+        appName = "Focus",
+        title = title,
+        text = "",
+        iconBitmap = art,
+        isOngoing = true,
+        liveTimerBaseMs = IslandClock.wallMs() + 40 * 60_000L + 34_000L,
+        liveTimerCountDown = true
+    )
+
     // ---- Built the same way as LiveActivityTester's demos ----
 
     /** A plain download (no live kind), routed through IslandStateManager.updateProgress. */
