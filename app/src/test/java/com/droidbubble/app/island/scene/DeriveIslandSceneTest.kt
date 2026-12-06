@@ -141,7 +141,7 @@ class DeriveIslandSceneTest {
             assertEquals(POP_NOTIFICATION, scene(IslandInputs(notification = message, isFlashlightOn = true)).primary)
             assertEquals(POP_NOTIFICATION, scene(IslandInputs(media = song, notification = message), base.copy(featurePriorities = listOf("NOTIFICATION", "MEDIA"))).primary)
         } finally {
-            com.droidbubble.app.island.IslandFlags.tieredArbiter = false
+            com.droidbubble.app.island.IslandFlags.tieredArbiter = true
         }
     }
 
@@ -174,7 +174,7 @@ class DeriveIslandSceneTest {
             val expected = "mode=${row.mode} primary=${row.primary} secondary=${row.secondary} alert=${row.alert}"
             if (actual == expected) null else "${row.name}\n  expected: $expected\n  actual:   $actual"
         } } finally {
-            com.droidbubble.app.island.IslandFlags.tieredArbiter = false
+            com.droidbubble.app.island.IslandFlags.tieredArbiter = true
         }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }

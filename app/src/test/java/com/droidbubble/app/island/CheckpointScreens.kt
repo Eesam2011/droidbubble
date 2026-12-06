@@ -74,7 +74,7 @@ class CheckpointScreens(private val case: Case) {
     fun tearDown() {
         h.unfreezeClock()
         IslandTokens.highContrast = false
-        IslandFlags.tieredArbiter = false
+        IslandFlags.tieredArbiter = true
         IslandStateManager.resetForTest()
     }
 

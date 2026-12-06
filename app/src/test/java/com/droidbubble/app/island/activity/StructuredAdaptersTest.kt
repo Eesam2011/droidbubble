@@ -29,7 +29,7 @@ class StructuredAdaptersTest {
 
     @After
     fun tearDown() {
-        IslandFlags.navigationRow = false
+        IslandFlags.navigationRow = true
     }
 
     private fun post(name: String): NotificationInfo {
@@ -51,6 +51,7 @@ class StructuredAdaptersTest {
 
     @Test
     fun navigation_isParsed_andStaysADownloadCardWhileItsSwitchIsOff() {
+        IslandFlags.navigationRow = false
         val info = post("nav/gmaps_turn_en")
         assertNotNull(info.navigation)
         assertEquals("200 m", info.navigation?.distanceText)

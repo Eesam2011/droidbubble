@@ -16,7 +16,7 @@ object IslandFlags {
      */
     @Volatile
     @JvmField
-    var tieredArbiter: Boolean = false
+    var tieredArbiter: Boolean = true
 
     /**
      * A5.2: while locked, the island follows the lock screen's privacy (Redaction): secret
@@ -25,22 +25,22 @@ object IslandFlags {
      */
     @Volatile
     @JvmField
-    var lockScreenRedaction: Boolean = false
+    var lockScreenRedaction: Boolean = true
 
     /** A3.2: verification / screening line and the app's mute button on the call card. */
     @Volatile
     @JvmField
-    var callControls: Boolean = false
+    var callControls: Boolean = true
 
     /** A3.3: a Live Update's `when` countdown as "5 min" when it has no chip of its own. */
     @Volatile
     @JvmField
-    var liveUpdateMinutes: Boolean = false
+    var liveUpdateMinutes: Boolean = true
 
     /** A3.5: the ProgressStyle journey (segments, milestones) in the tracking row and download card. */
     @Volatile
     @JvmField
-    var journeyBar: Boolean = false
+    var journeyBar: Boolean = true
 
     /**
      * A3.6: navigation shows as a live tracking row (turn arrow, instruction, ETA, distance chip)
@@ -48,7 +48,7 @@ object IslandFlags {
      */
     @Volatile
     @JvmField
-    var navigationRow: Boolean = false
+    var navigationRow: Boolean = true
 
     /**
      * A7.2-A7.8: the new system sources (low battery, "Charged", charge time left, a Bluetooth
@@ -58,7 +58,7 @@ object IslandFlags {
      */
     @Volatile
     @JvmField
-    var systemSources: Boolean = false
+    var systemSources: Boolean = true
 
     /**
      * A7.9: on Android 15+, a screen recording is also detected by the platform callback (within a
@@ -67,7 +67,7 @@ object IslandFlags {
      */
     @Volatile
     @JvmField
-    var screenRecordingCallback: Boolean = false
+    var screenRecordingCallback: Boolean = true
 
     /**
      * A9.1: the recorder waveform stops opening the microphone and moves with the existing wobble
@@ -76,5 +76,5 @@ object IslandFlags {
      */
     @Volatile
     @JvmField
-    var waveformWithoutMic: Boolean = false
+    var waveformWithoutMic: Boolean = true
 }
