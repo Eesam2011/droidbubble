@@ -716,6 +716,25 @@ object IslandStateManager {
         }
     }
 
+    /**
+     * A8.2: the other eligible media sessions as store entries (the shown one is [updateMedia]'s).
+     * A session gone from the list leaves the store; a swiped-away one stays out until it plays.
+     */
+    fun syncMediaSessions(sessions: List<MediaInfo>) {
+        val shown = _activeMedia.value?.packageName
+        val now = IslandClock.wallMs()
+        for (m in sessions) {
+            if (m.packageName == shown) continue
+            if (dismissMediaOnPause && !m.isPlaying) continue
+            val id = ActivityId.media(m.packageName)
+            store.upsert(LegacySpecMapper.fromMedia(m, now, store.get(id)))
+        }
+        val keep = sessions.map { it.packageName }.toSet() + listOfNotNull(shown)
+        store.activities.value.values
+            .filter { it.kind == ActivityKind.MEDIA && it.packageName !in keep }
+            .forEach { store.remove(it.id) }
+    }
+
     fun dismissMedia() {
         val current = _activeMedia.value
         current?.let { store.dismiss(ActivityId.media(it.packageName)) }

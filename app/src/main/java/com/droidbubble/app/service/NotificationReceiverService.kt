@@ -450,6 +450,7 @@ class NotificationReceiverService : NotificationListenerService() {
             lastMediaSignature = signature
             syncControllers(controllers)
             updateActiveMediaController(controllers)
+            mirrorMediaSessions(controllers)
         } catch (_: Exception) {
             updateMediaInfo()
         }
@@ -496,6 +497,27 @@ class NotificationReceiverService : NotificationListenerService() {
                 state == PlaybackState.STATE_BUFFERING ||
                 state == PlaybackState.STATE_FAST_FORWARDING ||
                 state == PlaybackState.STATE_REWINDING
+    }
+
+    /**
+     * A8.2: every eligible session (playing, or paused with a title) as its own media entry in the
+     * store. The shown session and its controls are still the one findBestController picks
+     * (MediaSessionRank is its pure port); the others wait in the store for A8.3's switcher.
+     */
+    private fun mirrorMediaSessions(controllers: List<MediaController>) {
+        val sessions = controllers.mapNotNull { c ->
+            val title = runCatching { getControllerTitle(c) }.getOrNull()
+            val playing = runCatching { isControllerPlayingOrBuffering(c) }.getOrDefault(false)
+            if (title.isNullOrBlank() && !playing) return@mapNotNull null
+            MediaInfo(
+                packageName = c.packageName,
+                title = title.orEmpty(),
+                artist = runCatching { c.metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST) }.getOrNull().orEmpty(),
+                sessionActivity = runCatching { c.sessionActivity }.getOrNull(),
+                isPlaying = playing,
+            )
+        }
+        IslandStateManager.syncMediaSessions(sessions)
     }
 
     private fun getControllerTitle(controller: MediaController): String? {

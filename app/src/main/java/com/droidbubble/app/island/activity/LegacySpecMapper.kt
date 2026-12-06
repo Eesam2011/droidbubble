@@ -86,7 +86,8 @@ object LegacySpecMapper {
         bucket = OrderBucket.MEDIA,
         startedAt = previous?.startedAt ?: nowMs,
         lastSignificantAt = if (previous != null && previous.stateSignature == m.isPlaying.hashCode()) previous.lastSignificantAt else nowMs,
-        staleAt = if (m.isPlaying) null else nowMs + STALE_PAUSED_MEDIA_MS,
+        // Paused: 10 minutes from when it paused (an update while still paused keeps the time)
+        staleAt = if (m.isPlaying) null else previous?.staleAt ?: (nowMs + STALE_PAUSED_MEDIA_MS),
         accent = AccentRole.MEDIA,
         compactLeading = Slot.Custom(CustomSlot.MEDIA_ART),
         compactTrailing = Slot.Custom(CustomSlot.EQUALIZER),
