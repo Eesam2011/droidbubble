@@ -1119,6 +1119,41 @@ fun MainScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
+                // A8.1: ongoing notifications the island skips today ("App is running", a focus
+                // timer, a VPN) can be pinned to show as a live activity
+                val recentOngoing by com.droidbubble.app.island.activity.adapters.PinnedAdapter.recent.collectAsState()
+                val pinRows = remember(recentOngoing, settings.pinnedChannels) {
+                    val seen = recentOngoing.associateBy { it.key }
+                    (settings.pinnedChannels.map { key -> seen[key] ?: com.droidbubble.app.island.activity.adapters.PinnedAdapter.Seen(key, key.substringBefore('|'), "") } +
+                        recentOngoing.filter { it.key !in settings.pinnedChannels }).distinctBy { it.key }
+                }
+                if (pinRows.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "Pinned activities",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Ongoing notifications the island usually skips. Pin one to show it as a live activity.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    pinRows.forEach { row ->
+                        val app = installedApps.firstOrNull { it.packageName == row.packageName }
+                        ListItem(
+                            headlineContent = { Text(app?.appName ?: row.packageName, fontWeight = FontWeight.Medium) },
+                            supportingContent = { if (row.title.isNotBlank()) Text(row.title, maxLines = 1) },
+                            trailingContent = {
+                                Switch(
+                                    checked = row.key in settings.pinnedChannels,
+                                    onCheckedChange = { viewModel.togglePinnedChannel(row.key) }
+                                )
+                            }
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(
@@ -2288,7 +2323,7 @@ fun AppearancePage(
                         )
                     }
 
-                    SettingsCardItem(position = GroupPosition.BOTTOM, isActive = settings.showInLandscape) {
+                    SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.showInLandscape) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text("Show in Landscape", fontWeight = FontWeight.SemiBold) },
@@ -2304,6 +2339,45 @@ fun AppearancePage(
                                 )
                             }
                         )
+                    }
+
+                    // A6.2: what shows over games, the camera and fullscreen video
+                    SettingsCardItem(position = GroupPosition.BOTTOM, isActive = settings.fullscreenPolicy != IslandSettings.FULLSCREEN_ALWAYS) {
+                        Column {
+                            ListItem(
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                headlineContent = { Text("In Fullscreen", fontWeight = FontWeight.SemiBold) },
+                                supportingContent = {
+                                    Text(
+                                        when (settings.fullscreenPolicy) {
+                                            IslandSettings.FULLSCREEN_CALLS_ALARMS -> "Only calls and alarms over games, the camera and videos."
+                                            IslandSettings.FULLSCREEN_HIDE -> "Nothing over games, the camera and videos."
+                                            else -> "Everything shows, as usual."
+                                        }
+                                    )
+                                },
+                                leadingContent = {
+                                    Icon(AppIcons.FitScreen, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            )
+                            val policies = listOf(
+                                IslandSettings.FULLSCREEN_ALWAYS to "Everything",
+                                IslandSettings.FULLSCREEN_CALLS_ALARMS to "Calls & alarms",
+                                IslandSettings.FULLSCREEN_HIDE to "Nothing",
+                            )
+                            SingleChoiceSegmentedButtonRow(
+                                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                            ) {
+                                policies.forEachIndexed { i, (value, label) ->
+                                    SegmentedButton(
+                                        selected = settings.fullscreenPolicy == value,
+                                        onClick = { onUpdateSettings { it.copy(fullscreenPolicy = value) } },
+                                        shape = SegmentedButtonDefaults.itemShape(i, policies.size),
+                                        label = { Text(label, maxLines = 1) }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -111,6 +111,15 @@ object IslandStateManager {
     private val _userHidden = MutableStateFlow(false)
     val userHidden: StateFlow<Boolean> = _userHidden.asStateFlow()
 
+    // A2.4: taps on the "+N" counter
+    private val _secondaryRotation = MutableStateFlow(0)
+    val secondaryRotation: StateFlow<Int> = _secondaryRotation.asStateFlow()
+
+    /** A2.4: the "+N" counter was tapped: the next waiting activity takes the bubble. */
+    fun rotateSecondary() {
+        _secondaryRotation.value = _secondaryRotation.value + 1
+    }
+
     private val _userMinimized = MutableStateFlow(false)
     val userMinimized: StateFlow<Boolean> = _userMinimized.asStateFlow()
 
@@ -175,7 +184,10 @@ object IslandStateManager {
     }
 
     /** A1.4: the specs behind the two old slots, as last projected. */
-    private var legacySlots = LegacySlots.Empty
+    private val _slots = MutableStateFlow(LegacySlots.Empty)
+    private var legacySlots: LegacySlots
+        get() = _slots.value
+        set(value) { _slots.value = value }
 
     /** Re-projects the two slots after a store change; [changed] is the entry just posted. */
     private fun projectSlots(changed: ActivityId? = null): LegacySlots {
@@ -193,11 +205,15 @@ object IslandStateManager {
             .forEach { store.remove(it.id) }
     }
 
-    private val _activeNotification = MutableStateFlow<NotificationInfo?>(null)
-    val activeNotification: StateFlow<NotificationInfo?> = _activeNotification.asStateFlow()
+    /**
+     * A1.9: the card and download slots are read-only views of the store's projection (one source
+     * of truth); nothing writes them directly any more.
+     */
+    val activeNotification: StateFlow<NotificationInfo?> =
+        com.droidbubble.app.island.activity.DerivedStateFlow(_slots) { it.notification.info }
 
-    private val _activeProgress = MutableStateFlow<NotificationInfo?>(null)
-    val activeProgress: StateFlow<NotificationInfo?> = _activeProgress.asStateFlow()
+    val activeProgress: StateFlow<NotificationInfo?> =
+        com.droidbubble.app.island.activity.DerivedStateFlow(_slots) { it.progress.info }
 
     private val _screenRecordingState = MutableStateFlow(ScreenRecordingState())
     val screenRecordingState: StateFlow<ScreenRecordingState> = _screenRecordingState.asStateFlow()
@@ -295,7 +311,7 @@ object IslandStateManager {
 
     /** Swipe-to-clear on the pill: clears the card AND the notification in the shade. */
     fun clearCurrentNotification(): Boolean {
-        val notif = _activeNotification.value ?: return false
+        val notif = activeNotification.value ?: return false
         // B6.2: a ringing call or alarm is never swiped away, here or in the shade
         if (notif.isRingingOrAlert) return false
         onCancelSystemNotification?.invoke(notif.key)
@@ -308,7 +324,7 @@ object IslandStateManager {
      * until it is swiped away or cleared from the notification panel.
      */
     fun onNotificationOpened() {
-        val notif = _activeNotification.value ?: return
+        val notif = activeNotification.value ?: return
         if (notif.isAutoCancel) {
             onCancelSystemNotification?.invoke(notif.key)
             dismissCurrentNotification()
@@ -325,7 +341,7 @@ object IslandStateManager {
 
     /** True while a phone / VoIP call is ringing (shown or waiting behind another card). */
     val isIncomingCallRinging: Boolean
-        get() = _activeNotification.value?.isIncomingCall == true ||
+        get() = activeNotification.value?.isIncomingCall == true ||
             store.activities.value.values.any { it.kind == ActivityKind.CALL_RINGING }
 
     // Liquid glass: on-screen rects of the expanded cards, published every frame while they
@@ -389,7 +405,7 @@ object IslandStateManager {
         get() = _activeCallState.value.isActive
 
     val isNotificationActive: Boolean
-        get() = _activeNotification.value != null
+        get() = activeNotification.value != null
 
     /** Island timeouts (F3.5). The service swaps in the accessibility-scaled ones when it starts. */
     var timings: IslandTimings = IslandTimings.Unscaled
@@ -449,8 +465,8 @@ object IslandStateManager {
         expandedPriority = _expandedPriority.value,
         isPopIn = _isPopInActive.value,
         media = _activeMedia.value,
-        notification = displayed(_activeNotification.value),
-        progress = _activeProgress.value,
+        notification = displayed(activeNotification.value),
+        progress = activeProgress.value,
         recording = _screenRecordingState.value,
         charging = _activeCharging.value,
         isUnlocked = _isUnlocked.value,
@@ -464,10 +480,11 @@ object IslandStateManager {
         userMinimized = _userMinimized.value,
         isDeviceLocked = _isDeviceLocked.value,
         flashlightSolo = flashlightSolo,
+        secondaryRotation = _secondaryRotation.value,
     )
 
     val isProgressActive: Boolean
-        get() = _activeProgress.value != null
+        get() = activeProgress.value != null
 
     val isChargingActive: Boolean
         get() = _activeCharging.value != null
@@ -500,7 +517,7 @@ object IslandStateManager {
             isFlashlightActive -> IslandPriority.FLASHLIGHT
             isProgressActive -> IslandPriority.PROGRESS
             _screenRecordingState.value.isRecording -> IslandPriority.SCREEN_RECORDING
-            _activeNotification.value != null -> IslandPriority.POP_NOTIFICATION
+            activeNotification.value != null -> IslandPriority.POP_NOTIFICATION
             else -> IslandPriority.IDLE
         }
         val i = snapshotInputs()
@@ -779,6 +796,7 @@ object IslandStateManager {
             updateProgress(notification)
             return
         }
+        val previous = activeNotification.value
         // A1.4: the store takes every update, including ones the slot keeps out (a message while
         // a call rings); a dismissed card's ticks are refused there. The projection then picks the
         // slot: a ringing call or alarm isn't covered, a live re-post waits behind a one-off card,
@@ -792,14 +810,12 @@ object IslandStateManager {
             if (projectSlots(id).notification?.id != id) return
         }
         autoDismissNotificationJob?.cancel()
-        val previous = _activeNotification.value
         val isNewNotification = notification != null && previous?.key != notification.key
         // D2.3: the same app again with something new: one beat per 600 ms per app, which the
         // icon (I3), the haptic tick and the pill's 3 % pulse all follow
         if (pulseDetector.onUpdate(previous, notification, nowMs()) != null) {
             _iconSignals.update { it.copy(sameAppNudge = it.sameAppNudge + 1) }
         }
-        _activeNotification.value = notification
         onRingingChanged(wasRinging)
         // Incoming call: open the call card (answer / decline) right away
         if (notification != null && notification.isIncomingCall && (isNewNotification || previous?.isIncomingCall != true)) {
@@ -849,7 +865,7 @@ object IslandStateManager {
         autoDismissNotificationJob?.cancel()
         autoDismissNotificationJob = scope.launch {
             delay(timings.notificationAuto)
-            if (_activeNotification.value?.key == notifKey && (!_isExpanded.value || _expandedPriority.value != IslandPriority.POP_NOTIFICATION)) {
+            if (activeNotification.value?.key == notifKey && (!_isExpanded.value || _expandedPriority.value != IslandPriority.POP_NOTIFICATION)) {
                 dismissCurrentNotification()
             }
         }
@@ -861,6 +877,7 @@ object IslandStateManager {
     }
 
     fun updateProgress(progress: NotificationInfo?) {
+        val previousProgress = activeProgress.value
         if (progress == null) {
             clearStore(progress = true)
             legacySlots = legacySlots.copy(progress = null)
@@ -870,8 +887,7 @@ object IslandStateManager {
             if (!store.upsert(LegacySpecMapper.fromProgress(progress, store.get(id)))) return
             projectSlots(id)
         }
-        if (progress != null && _activeProgress.value?.key != progress.key) restoreIsland()
-        _activeProgress.value = progress
+        if (progress != null && previousProgress?.key != progress.key) restoreIsland()
         if (progress == null) {
             if (_isExpanded.value && (_expandedPriority.value == IslandPriority.PROGRESS || !isOccupied)) {
                 if (!isOccupied) {
@@ -888,17 +904,17 @@ object IslandStateManager {
         // Also forgets a dismissal: the next post of this key is a new card
         store.remove(ActivityId.notification(key))
         var removed = false
-        if (_activeNotification.value?.key == key) {
+        if (activeNotification.value?.key == key) {
             autoDismissNotificationJob?.cancel()
             // The newest live activity left in the store takes the card (none is lost)
-            _activeNotification.value = projectSlots().notification.info
+            projectSlots()
             _isPopInActive.value = false
             onRingingChanged(wasRinging)
             removed = true
         }
-        if (_activeProgress.value?.key == key) {
+        if (activeProgress.value?.key == key) {
             // Another download still running takes its place
-            _activeProgress.value = projectSlots().progress.info
+            projectSlots()
             removed = true
         }
         if (removed && _isExpanded.value && !isOccupied) {
@@ -926,7 +942,7 @@ object IslandStateManager {
      * Decline and Stop buttons pass that, because they end the call or alarm.
      */
     fun dismissCurrentNotification(endingRingingOrAlert: Boolean = false): Boolean {
-        val notif = _activeNotification.value ?: return false
+        val notif = activeNotification.value ?: return false
         if (notif.isRingingOrAlert && !endingRingingOrAlert) return false
         autoDismissNotificationJob?.cancel()
         // Dismiss card only, without cancelling actual system notification
@@ -934,7 +950,6 @@ object IslandStateManager {
         store.dismiss(ActivityId.notification(notif.key))
         // A live activity that was waiting behind this card takes its place
         val restored = projectSlots().notification.info
-        _activeNotification.value = restored
         _isPopInActive.value = false
         onRingingChanged(wasRinging)
         if (restored != null) return true
@@ -949,10 +964,10 @@ object IslandStateManager {
     }
 
     fun dismissProgress(): Boolean {
-        val prog = _activeProgress.value ?: return false
+        val prog = activeProgress.value ?: return false
         // Dismiss card only, without cancelling actual system notification
         store.dismiss(ActivityId.notification(prog.key))
-        _activeProgress.value = projectSlots().progress.info
+        projectSlots()
         if (_isExpanded.value && (_expandedPriority.value == IslandPriority.PROGRESS || !isOccupied)) {
             if (!isOccupied) {
                 collapse()
@@ -1006,12 +1021,13 @@ object IslandStateManager {
         _expandedPriority.value = null
         _isKeyboardFocused.value = false
         // D2.2: a message that peeked and receded leaves on the usual auto-dismiss timer
-        if (receded) _activeNotification.value?.let { scheduleAutoDismiss(it) }
+        if (receded) activeNotification.value?.let { scheduleAutoDismiss(it) }
     }
 
     /** Puts the island back to a clean idle state. Tests only: the object is a process singleton. */
     @androidx.annotation.VisibleForTesting
     fun resetForTest() {
+        _secondaryRotation.value = 0
         listOf(popInJob, chargingJob, unlockJob, bluetoothJob, ringerJob, autoDismissNotificationJob, torchConfirmJob)
             .forEach { it?.cancel() }
         _activeCharging.value = null
@@ -1022,8 +1038,6 @@ object IslandStateManager {
         _isBluetoothConnected.value = false
         _activeRingerMode.value = null
         _activeMedia.value = null
-        _activeNotification.value = null
-        _activeProgress.value = null
         store.clear()
         _screenRecordingState.value = ScreenRecordingState()
         _activeCallState.value = ActiveCallState()

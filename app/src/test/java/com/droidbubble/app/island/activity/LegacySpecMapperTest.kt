@@ -62,6 +62,11 @@ class LegacySpecMapperTest {
             Demo.DELIVERY to (ActivityKind.TRACKING to Tier.T1_LIVE),
             Demo.FLIGHT to (ActivityKind.TRACKING to Tier.T1_LIVE),
             Demo.SCORE to (ActivityKind.SPORTS to Tier.T2_ONGOING),
+            // Phase 7 demos
+            Demo.VIDEO_CALL to (ActivityKind.CALL_RINGING to Tier.T0_INTERRUPT),
+            Demo.NAVIGATION to (ActivityKind.TRACKING to Tier.T1_LIVE),
+            Demo.JOURNEY to (ActivityKind.TRACKING to Tier.T1_LIVE),
+            Demo.PINNED to (ActivityKind.PINNED to Tier.T2_ONGOING),
         )
         assertEquals("every demo has a row", Demo.entries.toSet(), expected.keys)
         for ((demo, kt) in expected) {

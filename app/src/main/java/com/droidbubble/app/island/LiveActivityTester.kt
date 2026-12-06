@@ -42,7 +42,12 @@ object LiveActivityTester {
         RIDE("Ride"),
         DELIVERY("Live update"),
         FLIGHT("Flight"),
-        SCORE("Live score")
+        SCORE("Live score"),
+        // Phase 7 (A3.2-A3.6, A8.1)
+        VIDEO_CALL("Video call"),
+        NAVIGATION("Navigation"),
+        JOURNEY("Journey"),
+        PINNED("Pinned activity")
     }
 
     fun isTest(key: String) = key.startsWith(PREFIX)
@@ -93,7 +98,40 @@ object LiveActivityTester {
         Demo.FLIGHT -> base(demo, "com.flightradar24free", "Flightradar24", "EK 202 to New York", "Departs 10:40 · Gate B12")
             .copy(progress = 0, maxProgress = 100, shortCriticalText = "Boarding")
         Demo.SCORE -> base(demo, "com.mobilefootball", "FotMob", "Arsenal 2 - 1 Chelsea", "67'")
+        Demo.VIDEO_CALL -> base(demo, "com.whatsapp", "WhatsApp", "Sam Carter", "Incoming video call").copy(
+            isCall = true, isIncomingCall = true, isOngoing = false, callIsVideo = true,
+            callVerificationText = "Verified number",
+        )
+        Demo.NAVIGATION -> {
+            val nav = com.droidbubble.app.island.activity.adapters.NavigationParser.Navigation(
+                distanceText = "200 m", distanceMeters = 200, instruction = "Turn right onto Main St",
+                etaText = "12 min · 3.4 km", chipText = "200 m",
+            )
+            base(demo, "com.google.android.apps.maps", "Maps", nav.instruction!!, nav.etaText!!).copy(
+                category = "navigation", navigation = nav, isPromoted = true, shortCriticalText = nav.chipText,
+            )
+        }
+        Demo.JOURNEY -> base(demo, "com.example.food", "Food", "Order on the way", "Rider is 1.2 km away").copy(
+            isPromoted = true, progress = 20, maxProgress = 100, shortCriticalText = "12 min",
+            journey = journey(20),
+        )
+        Demo.PINNED -> base(demo, "com.example.focusflow", "FocusFlow", "Focus session", "Deep work in progress")
+            .copy(actions = actions("End session"))
     }
+
+    /** A3.4: a three-leg journey (to the restaurant, waiting, to you) with a point at each stop. */
+    private fun journey(progress: Int) = com.droidbubble.app.island.activity.adapters.ProgressJourney(
+        segments = listOf(
+            com.droidbubble.app.island.activity.adapters.ProgressJourney.Segment(30, 0xFF4CAF50.toInt()),
+            com.droidbubble.app.island.activity.adapters.ProgressJourney.Segment(20, 0xFFFFC107.toInt()),
+            com.droidbubble.app.island.activity.adapters.ProgressJourney.Segment(50, 0xFF2196F3.toInt()),
+        ),
+        points = listOf(
+            com.droidbubble.app.island.activity.adapters.ProgressJourney.Point(30, null),
+            com.droidbubble.app.island.activity.adapters.ProgressJourney.Point(50, null),
+        ),
+        progress = progress, max = 100, indeterminate = false, styledByProgress = true,
+    )
 
     fun show(demo: Demo) {
         if (stack) demoJobs.remove(demo)?.cancel() else clear()
@@ -105,6 +143,10 @@ object LiveActivityTester {
                 n.copy(progress = i * 2, shortCriticalText = if (i >= 48) "Here" else "$mins min")
             }
             Demo.DELIVERY -> tick(demo, first, steps = 30, everyMs = 1_000L) { n, i -> n.copy(progress = 40 + i * 2) }
+            Demo.JOURNEY -> tick(demo, first, steps = 40, everyMs = 1_000L) { n, i ->
+                val p = 20 + i * 2
+                n.copy(progress = p, journey = journey(p), shortCriticalText = "${(12 - i * 12 / 40).coerceAtLeast(1)} min")
+            }
             Demo.SCORE -> tick(demo, first, steps = 20, everyMs = 1_500L) { n, i ->
                 val minute = 67 + i
                 n.copy(

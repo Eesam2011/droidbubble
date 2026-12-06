@@ -63,12 +63,16 @@ fun deriveIslandScene(inputs: IslandInputs, settings: IslandSettings, env: Islan
     // A2.2: the tiered arbiter ranks what is visible (ringing calls and alarms, then live
     // activities, then the drag order, then messages); IslandFlags.tieredArbiter = false
     // restores the old walk over the drag order
-    val ordered = if (com.droidbubble.app.island.IslandFlags.tieredArbiter) {
+    // A2.4: a tap on "+N" rotates which waiting activity is in the bubble
+    val arbitration = if (com.droidbubble.app.island.IslandFlags.tieredArbiter) {
         arbitrateSlots(
             inputs, settings,
             VisibleSlots(notification = isNotification, progress = isProgress, media = isMedia, recording = isRecording, flashlight = isFlashlight),
-        ).priorities()
-    } else legacyOrder(inputs, settings, isNotification, isMedia, isProgress, isRecording, isFlashlight)
+        ).rotated(inputs.secondaryRotation)
+    } else null
+    val ordered = arbitration?.priorities()
+        ?: legacyOrder(inputs, settings, isNotification, isMedia, isProgress, isRecording, isFlashlight)
+    val overflowCount = if (isDual) arbitration?.overflow?.size ?: 0 else 0
     val basePrimary: IslandPriority = ordered.firstOrNull() ?: IslandPriority.IDLE
     val baseSecondary: IslandPriority? = when {
         !isDual -> null
@@ -82,7 +86,7 @@ fun deriveIslandScene(inputs: IslandInputs, settings: IslandSettings, env: Islan
         else -> null
     }
     return finishScene(inputs, settings, basePrimary, baseSecondary, isDual, activeCount, isOccupied, isRecording, isProgress,
-        isNotification, isMedia, isFlashlight, isCharging, isUnlock, isBluetooth, isRingerMode)
+        isNotification, isMedia, isFlashlight, isCharging, isUnlock, isBluetooth, isRingerMode, overflowCount)
 }
 
 /** The order before A2.2: settings.featurePriorities, with calls and priority apps first. */
@@ -116,6 +120,7 @@ private fun finishScene(
     isDual: Boolean, activeCount: Int, isOccupied: Boolean,
     isRecording: Boolean, isProgress: Boolean, isNotification: Boolean, isMedia: Boolean, isFlashlight: Boolean,
     isCharging: Boolean, isUnlock: Boolean, isBluetooth: Boolean, isRingerMode: Boolean,
+    overflowCount: Int = 0,
 ): IslandScene {
 
     val isFlashlightSolo = inputs.flashlightSolo && isFlashlight
@@ -167,5 +172,6 @@ private fun finishScene(
         isExpanded = inputs.isExpanded,
         userHidden = inputs.userHidden,
         userMinimized = inputs.userMinimized,
+        overflowCount = if (alert == null && !isFlashlightSolo) overflowCount else 0,
     )
 }

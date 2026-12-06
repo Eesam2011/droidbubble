@@ -194,6 +194,7 @@ object LegacyAdapter : NotificationAdapter {
             visibility = com.droidbubble.app.island.activity.privacy.effectiveVisibility(
                 n.visibility, n.channelLockscreenVisibility, n.lockscreenOverride,
             ),
+            channelId = n.channelId,
             publicTitle = n.publicTitle?.takeIf { it.isNotBlank() },
             publicText = n.publicText?.takeIf { it.isNotBlank() },
         )

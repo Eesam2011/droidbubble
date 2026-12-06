@@ -241,6 +241,17 @@ class MainScreenViewModel(private val repository: SettingsRepository) : ViewMode
         }
     }
 
+    /** A8.1: pin or unpin an ongoing notification channel ("packageName|channelId"). */
+    fun togglePinnedChannel(key: String) {
+        viewModelScope.launch {
+            repository.updateSettings { s ->
+                val updated = s.pinnedChannels.toMutableSet()
+                if (!updated.add(key)) updated.remove(key)
+                s.copy(pinnedChannels = updated)
+            }
+        }
+    }
+
     fun toggleAppBlocked(packageName: String) {
         viewModelScope.launch {
             val currentBlocked = settings.value.blockedPackages.toMutableSet()

@@ -1586,6 +1586,47 @@ internal fun IslandShell(
                 }
             }
 
+            // A2.4: "+N" beside the bubble when more activities wait; a tap puts the next one in the
+            // bubble. The bubble's own surface (black), a squircle capsule, no new hue.
+            val overflowCount = scene.overflowCount
+            if (overflowCount > 0 && scene.emergesBubble && animatedBubbleOffsetX > bubbleSize) {
+                val counterX = with(LocalDensity.current) { (animatedBubbleOffsetX + bubbleSize / 2f + 15.dp).roundToPx() }
+                val counterLabel = if (overflowCount == 1) "1 more activity" else "$overflowCount more activities"
+                Box(
+                    modifier = Modifier
+                        .testTag("island.overflow")
+                        .offset { IntOffset(x = counterX, y = 0) }
+                        .height(bubbleSize)
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = counterLabel
+                            customActions = listOf(
+                                androidx.compose.ui.semantics.CustomAccessibilityAction("Next activity") {
+                                    IslandStateManager.rotateSecondary(); true
+                                }
+                            )
+                        }
+                        .clickable {
+                            haptics.perform(IslandHapticEvent.TAP_EXPAND)
+                            IslandStateManager.rotateSecondary()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(IslandShapeCache.get(9.dp))
+                            .background(Color.Black)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        com.droidbubble.app.island.RollingNumberText(
+                            text = "+$overflowCount",
+                            color = IslandTokens.ControlLight,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+
             // Liquid split: while the secondary bubble separates from the pill, a black "neck" with
             // concave sides joins them and thins until it snaps, like two drops pulling apart.
             // Only drawn during the split itself, so it costs nothing at rest.

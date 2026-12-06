@@ -158,7 +158,9 @@ object LegacySpecMapper {
         LiveActivityKind.TRACKING -> ActivityKind.TRACKING
         LiveActivityKind.SPORTS -> ActivityKind.SPORTS
         // A timer-looking ongoing notification that isn't a known kind still counts live
-        LiveActivityKind.NONE -> ActivityKind.MESSAGE
+        // A8.1: a plain ongoing notification only shows when its channel is pinned
+        LiveActivityKind.NONE ->
+            if (n.isOngoing && !n.hasProgress && !n.isCall && n.liveTimerBaseMs <= 0L) ActivityKind.PINNED else ActivityKind.MESSAGE
     }
 
     /** A2.1's tier table for notification kinds. */

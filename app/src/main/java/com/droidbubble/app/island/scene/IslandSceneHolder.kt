@@ -39,7 +39,7 @@ class IslandSceneHolder(
                 m.activeProgress, m.screenRecordingState, m.activeCharging, m.isUnlocked,
                 m.isBluetoothConnected, m.connectionAlert, m.activeRingerMode, m.isFlashlightOn,
                 m.activeCallState, m.foregroundPackage, m.userHidden, m.userMinimized,
-                m.isDeviceLocked, m.flashlightSolo,
+                m.isDeviceLocked, m.flashlightSolo, m.secondaryRotation,
                 // A5.2: the lock screen's privacy settings change what may show
                 com.droidbubble.app.island.activity.privacy.LockScreenPolicyHolder.policy,
             )

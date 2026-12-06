@@ -1791,7 +1791,14 @@ fun ExpandedNotificationView(notification: NotificationInfo?, onCollapse: () -> 
         } else {
             // Action Buttons: Taller, dynamically dividing available width equally, spaced by 4dp,
             // with inner corners facing adjacent buttons being squarish
-            val actionItems = remember(notification, replyAction) {
+            // A8.1: a pinned ongoing notification offers "Unpin" (it goes back to being skipped)
+            val pinRepo = remember { com.droidbubble.app.data.SettingsRepository(context.applicationContext) }
+            val pinSettings by pinRepo.settingsFlow.collectAsState(initial = IslandSettings())
+            val pinScope = rememberCoroutineScope()
+            val pinKey = notification?.takeIf { it.isOngoing && !it.isCall }
+                ?.let { com.droidbubble.app.island.activity.adapters.PinnedAdapter.channelKey(it.packageName, it.channelId) }
+            val isPinnedCard = pinKey != null && pinKey in pinSettings.pinnedChannels
+            val actionItems = remember(notification, replyAction, isPinnedCard) {
                 val list = mutableListOf<IslandActionItem>()
                 visibleNotificationActions(notification).forEach { action ->
                     val isThisReply = action == replyAction || action.isReply || action.title.contains("Reply", ignoreCase = true)
@@ -1811,6 +1818,14 @@ fun ExpandedNotificationView(notification: NotificationInfo?, onCollapse: () -> 
                                 }
                             }
                         )
+                    )
+                }
+                if (isPinnedCard && pinKey != null) {
+                    list.add(
+                        IslandActionItem(title = "Unpin") {
+                            pinScope.launch { pinRepo.updateSettings { it.copy(pinnedChannels = it.pinnedChannels - pinKey) } }
+                            IslandStateManager.dismissCurrentNotification()
+                        }
                     )
                 }
                 list

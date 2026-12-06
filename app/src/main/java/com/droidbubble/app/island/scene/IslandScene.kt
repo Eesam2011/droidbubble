@@ -33,6 +33,8 @@ data class IslandInputs(
     val isDeviceLocked: Boolean = false,
     /** The view's latch: the flashlight was tapped, so only its card expands. */
     val flashlightSolo: Boolean = false,
+    /** A2.4: how many times the "+N" counter was tapped (which waiting activity is in the bubble). */
+    val secondaryRotation: Int = 0,
 )
 
 @Immutable
@@ -98,6 +100,8 @@ data class IslandScene(
     val isExpanded: Boolean = false,
     val userHidden: Boolean = false,
     val userMinimized: Boolean = false,
+    /** A2.4: activities waiting behind the bubble ("+N"); 0 unless the bubble shows. */
+    val overflowCount: Int = 0,
 ) {
     /** True while a glance (charging, unlock, connection, ringer) covers the activities. */
     val hasAlert: Boolean get() = alert != null

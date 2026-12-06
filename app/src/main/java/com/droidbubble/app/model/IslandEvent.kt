@@ -102,7 +102,9 @@ data class NotificationInfo(
     // A3.4: an Android 16 ProgressStyle (segments, points), when the app posted one
     val journey: com.droidbubble.app.island.activity.adapters.ProgressJourney? = null,
     // A3.6: distance, instruction and ETA of a navigation notification
-    val navigation: com.droidbubble.app.island.activity.adapters.NavigationParser.Navigation? = null
+    val navigation: com.droidbubble.app.island.activity.adapters.NavigationParser.Navigation? = null,
+    // A8.1: the notification channel, for "Pin as activity" (packageName|channelId)
+    val channelId: String? = null,
 ) {
     val hasProgress: Boolean
         get() = maxProgress > 0 || isIndeterminate || (progress >= 0 && maxProgress > 0)

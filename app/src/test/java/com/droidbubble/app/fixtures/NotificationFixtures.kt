@@ -143,7 +143,7 @@ object NotificationFixtures {
 
     private fun action(context: Context, a: JSONObject): Notification.Action {
         val b = Notification.Action.Builder(
-            android.graphics.drawable.Icon.createWithResource(context, android.R.drawable.ic_media_play),
+            android.graphics.drawable.Icon.createWithResource(context, android.R.drawable.ic_dialog_info),
             a.getString("title"),
             pendingIntent(context, "action.${a.getString("title")}")
         )
