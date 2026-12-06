@@ -219,7 +219,9 @@ object LegacySpecMapper {
         val rollDown = n.liveTimerCountDown || kind == LiveActivityKind.TRACKING
         val text = liveCompactText(n, kind)
         val trailing: Slot = when {
-            text != null -> Slot.Text(text, numeric = true, tint = tint, countDown = rollDown)
+            // A word label ("Time's up", "Arriving") follows the name rule: about 5 letters, then
+            // it fades, so the pill stays narrow; numbers ("5 min", "7:00 AM") keep the value size
+            text != null -> Slot.Text(text, numeric = com.droidbubble.app.island.layout.CompactSlots.isValue(text), tint = tint, countDown = rollDown)
             n.liveTimerBaseMs > 0L -> Slot.Timer(n.liveTimerBaseMs, n.liveTimerCountDown, pausedText = null, tint = tint, rollDown = rollDown)
             isTimedKind -> staticLiveTimeText(n)?.let { Slot.Text(it, numeric = true, tint = tint, countDown = rollDown) } ?: Slot.Empty
             else -> Slot.Text(CompactFit.firstName(n.title))

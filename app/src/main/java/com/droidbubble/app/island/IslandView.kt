@@ -2228,10 +2228,10 @@ internal fun MediaArtBackdrop(art: Bitmap, needsBlur: Boolean, alpha: Float, gla
  * 14 dp, so it still reads as the person's name without an ellipsis or a wider pill.
  */
 @Composable
-internal fun FadingName(name: String, room: Dp, style: androidx.compose.ui.text.TextStyle) {
+internal fun FadingName(name: String, room: Dp, style: androidx.compose.ui.text.TextStyle, color: Color = IslandTokens.ControlLight) {
     Text(
         text = name,
-        color = IslandTokens.ControlLight,
+        color = color,
         style = style,
         maxLines = 1,
         softWrap = false,

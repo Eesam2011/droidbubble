@@ -300,6 +300,10 @@ class CheckpointScreens(private val case: Case) {
                     IslandStateManager.updateNotification(IslandFixtures.answeredCall)
                     IslandStateManager.expand(null)
                 },
+                Case("p74_times_up_compact", p) {
+                    IslandStateManager.updateNotification(IslandFixtures.timesUp)
+                    IslandStateManager.collapse()
+                },
                 Case("p74_video_call", p) { IslandStateManager.updateNotification(demo(LiveActivityTester.Demo.VIDEO_CALL)) },
                 Case("p74_navigation_compact", p) { IslandStateManager.updateNotification(demo(LiveActivityTester.Demo.NAVIGATION)) },
                 Case("p74_navigation_expanded", p) {

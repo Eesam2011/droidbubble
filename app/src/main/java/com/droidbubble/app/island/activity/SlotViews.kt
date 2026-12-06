@@ -196,7 +196,7 @@ private fun NameText(name: String, maxSide: Dp, trailingPad: Dp, color: Color) {
             softWrap = false,
         )
     } else if (nameRoom > 0.dp) {
-        FadingName(name, nameRoom, nameStyle)
+        FadingName(name, nameRoom, nameStyle, color)
     }
 }
 

@@ -106,7 +106,7 @@ class LegacySpecMapperTest {
             assertEquals(ExpandedPresentation.RECORDING_ROW, it.expanded.presentation)
         }
         spec(Demo.TIMES_UP).let {
-            assertEquals(Slot.Text("Time's up", numeric = true, tint = AccentRole.WARNING, countDown = false), it.compactTrailing)
+            assertEquals(Slot.Text("Time's up", numeric = false, tint = AccentRole.WARNING, countDown = false), it.compactTrailing)
             assertTrue(it.alerting)
         }
         spec(Demo.ALARM).let {

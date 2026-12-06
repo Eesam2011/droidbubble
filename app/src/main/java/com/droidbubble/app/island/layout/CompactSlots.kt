@@ -94,7 +94,8 @@ object CompactSlots {
                 val live = notification?.let { liveCompactText(it, kind) }
                     ?: notification?.takeIf { timed || it.liveTimerBaseMs > 0L }?.let { staticLiveTimeText(it) ?: "00:00" }
                 val text = live?.let { template(it) } ?: notification?.title?.let { CompactFit.firstName(it) } ?: "Notification"
-                Sides(lead, 0.dp, text, trailValue = live != null)
+                // A word label is measured like a name (NAME_MAX), the way SlotView draws it
+                Sides(lead, 0.dp, text, trailValue = live != null && isValue(live))
             }
             IslandPriority.IDLE -> Sides(0.dp, 0.dp, null)
         }
@@ -127,6 +128,30 @@ object CompactSlots {
      * at its end instead, so the start still says who it is and the pill stays narrow (owner).
      */
     val NAME_MAX: Dp = 38.dp
+
+    /** The longest value drawn at value size: an hours timer ("00:00:00"). */
+    const val VALUE_MAX_CHARS = 8
+
+    /**
+     * The pill-length rule: only a short value (a time, "5 min", "7:00 AM", "100%") is drawn at
+     * value size; any other label ("Time's up", "Boarding") is a word and follows [NAME_MAX].
+     * PillLengthRuleTest checks every pill against it.
+     */
+    fun isValue(text: String): Boolean = text.any { it.isDigit() } && text.length <= VALUE_MAX_CHARS
+
+    /**
+     * The trailing side's width for [s]: a value at value size, a word up to [NAME_MAX]. [width]
+     * measures a text in a style. Pure, so the guard test sizes pills with the pill's own code.
+     */
+    fun sideWidth(
+        s: Sides, maxSide: Dp, type: com.droidbubble.app.island.IslandType,
+        width: (String, TextStyle) -> Dp,
+    ): Dp = s.trail + when {
+        s.trailText == null -> 0.dp
+        s.trailValue -> width(s.trailText, CompactText.value(type)) + (s.trailUnit?.let { width(it, CompactText.unit(type)) } ?: 0.dp) + TEXT_END_PAD
+        // A name: its own width up to NAME_MAX (past that it fades, see FadingName)
+        else -> minOf(width(s.trailText, CompactText.label(type)), NAME_MAX, maxSide - s.trail - TEXT_END_PAD) + TEXT_END_PAD
+    }
 
     /** Text at the pill's trailing end sits this much further in than an icon, clear of the round end. */
     val TEXT_END_PAD: Dp = 4.dp
@@ -176,12 +201,7 @@ fun rememberCompactSide(
     return remember(sides, base, type, density, maxSide) {
         fun width(text: String, style: TextStyle) = CompactFit.measure(measurer, density, text, base.merge(style), squeeze = false).dp
         val lead = sides.lead
-        val trail = sides.trail + when {
-            sides.trailText == null -> 0.dp
-            sides.trailValue -> width(sides.trailText, CompactText.value(type)) + (sides.trailUnit?.let { width(it, CompactText.unit(type)) } ?: 0.dp) + CompactSlots.TEXT_END_PAD
-            // A name: its own width up to NAME_MAX (past that it fades, see FadingName)
-            else -> minOf(width(sides.trailText, CompactText.label(type)), CompactSlots.NAME_MAX, maxSide - sides.trail - CompactSlots.TEXT_END_PAD) + CompactSlots.TEXT_END_PAD
-        }
+        val trail = CompactSlots.sideWidth(sides, maxSide, type, ::width)
         max(lead.value, trail.value).dp
     }
 }
