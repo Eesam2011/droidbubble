@@ -146,6 +146,24 @@ class DeriveIslandSceneTest {
     }
 
     @Test
+    fun fullscreenPolicy() {
+        val inFullscreen = IslandEnv(fullscreen = true)
+        val all = IslandInputs(media = song, notification = message, recording = recordingOn)
+        // ALWAYS (today's default): nothing changes
+        assertEquals(scene(all), scene(all, env = inFullscreen))
+        // HIDE: nothing at all
+        val hide = base.copy(fullscreenPolicy = IslandSettings.FULLSCREEN_HIDE)
+        assertEquals(IslandMode.OFF, scene(IslandInputs(notification = call), hide, inFullscreen).mode)
+        assertEquals(IslandMode.COMPACT, scene(IslandInputs(media = song), hide).mode)
+        // CALLS & ALARMS: a ringing call shows, media and messages don't
+        val calls = base.copy(fullscreenPolicy = IslandSettings.FULLSCREEN_CALLS_ALARMS)
+        assertEquals(IslandMode.IDLE, scene(all, calls, inFullscreen).mode)
+        assertEquals(POP_NOTIFICATION, scene(IslandInputs(media = song, notification = call), calls, inFullscreen).primary)
+        assertEquals(IslandMode.COMPACT, scene(IslandInputs(media = song, notification = call), calls, inFullscreen).mode)
+        assertNull(scene(IslandInputs(charging = ChargingInfo(80)), calls, inFullscreen).alert)
+    }
+
+    @Test
     fun table() {
         assertTrue("at least 30 rows", rows.size >= 30)
         // A2.2: the table describes the tiered order (its switch is off until the owner approves)

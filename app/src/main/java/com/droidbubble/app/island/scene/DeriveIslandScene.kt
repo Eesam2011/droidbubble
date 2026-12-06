@@ -18,30 +18,36 @@ fun deriveIslandScene(inputs: IslandInputs, settings: IslandSettings, env: Islan
     // F1.4: "hide on lock screen" was the window's rule only; now the scene carries it for both
     val allowOnLockScreen = !settings.hideOnLockScreen || !inputs.isDeviceLocked
     if (!allowInOrientation || !allowOnLockScreen) return IslandScene.Off
+    // A6.2: in fullscreen, "Hide" shows nothing (and nothing is touchable); "Calls & alarms"
+    // keeps ringing calls, alarms, Time's up and ongoing calls only
+    val fullscreenPolicy = if (env.fullscreen) settings.fullscreenPolicy else IslandSettings.FULLSCREEN_ALWAYS
+    if (fullscreenPolicy == IslandSettings.FULLSCREEN_HIDE) return IslandScene.Off
+    val callsOnly = fullscreenPolicy == IslandSettings.FULLSCREEN_CALLS_ALARMS
 
     val currentMedia = inputs.media
     val currentNotif = inputs.notification
     val currentProgress = inputs.progress
     val foregroundPackage = inputs.foregroundPackage
 
-    val isRecording = inputs.recording.isRecording && settings.showScreenRecording
-    val isProgress = currentProgress != null && settings.showLiveProgress &&
+    val isRecording = inputs.recording.isRecording && settings.showScreenRecording && !callsOnly
+    val isProgress = !callsOnly && currentProgress != null && settings.showLiveProgress &&
         currentProgress.packageName != foregroundPackage
     // A ringing call always shows, even if the phone app's call screen is the foreground window
     // B3.1: messages need "Incoming Notifications", calls and live activities their own toggles
     val notifGate = currentNotif?.let { notificationSlotGate(it) }
     val isNotification = currentNotif != null && notifGate != null && settings.allows(notifGate) &&
+        (!callsOnly || currentNotif.isCall || currentNotif.isAlert) &&
         (currentNotif.packageName != foregroundPackage || currentNotif.isIncomingCall)
-    val isMedia = currentMedia != null && currentMedia.packageName != foregroundPackage &&
+    val isMedia = !callsOnly && currentMedia != null && currentMedia.packageName != foregroundPackage &&
         (!settings.dismissMediaOnPause || currentMedia.isPlaying) &&
         (currentMedia.isPlaying || currentMedia.title.isNotBlank()) && settings.showMedia
-    val isFlashlight = settings.showFlashlight && inputs.isFlashlightOn
-    val isCharging = settings.showCharging && inputs.charging != null
-    val isUnlock = inputs.isUnlocked && !isCharging
+    val isFlashlight = settings.showFlashlight && inputs.isFlashlightOn && !callsOnly
+    val isCharging = settings.showCharging && inputs.charging != null && !callsOnly
+    val isUnlock = inputs.isUnlocked && !isCharging && !callsOnly
     val connectionAlertEnabled =
         if (inputs.connectionAlert == IslandStateManager.ConnectionAlert.WIFI) settings.showWifi else settings.showBluetooth
-    val isBluetooth = connectionAlertEnabled && inputs.isBluetoothConnected && !isCharging && !isUnlock
-    val isRingerMode = settings.showRingerMode && inputs.ringerMode != null && !isCharging && !isUnlock && !isBluetooth
+    val isBluetooth = connectionAlertEnabled && inputs.isBluetoothConnected && !isCharging && !isUnlock && !callsOnly
+    val isRingerMode = settings.showRingerMode && inputs.ringerMode != null && !isCharging && !isUnlock && !isBluetooth && !callsOnly
 
     val isOccupied = isRecording || isNotification || isMedia || isProgress || isCharging || isUnlock ||
         isBluetooth || isFlashlight || isRingerMode

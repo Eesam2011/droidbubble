@@ -106,6 +106,13 @@ data class IslandSettings(
     val swipeResistance: Boolean = true,
     /** C1.2: optional setup items the user chose "Not now" for. Required items are never in here. */
     val skippedPermissions: Set<String> = emptySet(),
+    /**
+     * A6.2: what shows while a game, the camera or a fullscreen video is up: FULLSCREEN_ALWAYS
+     * (as before), FULLSCREEN_CALLS_ALARMS (ringing calls, alarms and ongoing calls only) or
+     * FULLSCREEN_HIDE. The plan's default is calls and alarms; it stays ALWAYS until the owner
+     * approves the change and its settings row.
+     */
+    val fullscreenPolicy: String = FULLSCREEN_ALWAYS,
 ) {
     val isNotch: Boolean get() = islandStyle == STYLE_NOTCH
 
@@ -119,6 +126,16 @@ data class IslandSettings(
 
         /** Unknown / missing stored values fall back to the pill. */
         fun normalizeStyle(value: String?): String = if (value == STYLE_NOTCH) STYLE_NOTCH else STYLE_PILL
+
+        const val FULLSCREEN_ALWAYS = "ALWAYS"
+        const val FULLSCREEN_CALLS_ALARMS = "CALLS_ALARMS"
+        const val FULLSCREEN_HIDE = "HIDE"
+
+        /** A6.2: unknown or missing stored values keep the island as before. */
+        fun normalizeFullscreen(value: String?): String = when (value) {
+            FULLSCREEN_CALLS_ALARMS, FULLSCREEN_HIDE -> value
+            else -> FULLSCREEN_ALWAYS
+        }
     }
 }
 
