@@ -416,6 +416,7 @@ class IslandOverlayService : Service() {
             IslandStateManager.setDeviceLocked(km.isKeyguardLocked)
         }
         registerLockScreenPolicyObserver()
+        IslandStateManager.lockedFallbackText = getString(com.droidbubble.app.R.string.island_locked_new_notification)
         lifecycleOwner.performRestore(null)
         lifecycleOwner.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         lifecycleOwner.handleLifecycleEvent(Lifecycle.Event.ON_START)
@@ -1168,7 +1169,8 @@ class IslandOverlayService : Service() {
             val alerts = spokenAlerts ?: SpokenAlerts(this).also { spokenAlerts = it }
             alerts.setEnabled(true)
             if (spokenAlertsJob == null) spokenAlertsJob = serviceScope.launch {
-                IslandStateManager.activeNotification.collect { alerts.onNotification(it) }
+                // A5.2: speak only what the island may show while locked
+                IslandStateManager.activeNotification.collect { alerts.onNotification(IslandStateManager.displayed(it)) }
             }
         } else {
             spokenAlertsJob?.cancel()

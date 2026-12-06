@@ -230,7 +230,11 @@ internal fun IslandShell(
     val isExpanded by IslandStateManager.isExpanded.collectAsState()
     val isPopIn by IslandStateManager.isPopInActive.collectAsState()
     val media by IslandStateManager.activeMedia.collectAsState()
-    val notification by IslandStateManager.activeNotification.collectAsState()
+    val rawNotification by IslandStateManager.activeNotification.collectAsState()
+    // A5.2: what may show while locked (unchanged while IslandFlags.lockScreenRedaction is off)
+    val deviceLocked by IslandStateManager.isDeviceLocked.collectAsState()
+    val lockPolicy by com.droidbubble.app.island.activity.privacy.LockScreenPolicyHolder.policy.collectAsState()
+    val notification = remember(rawNotification, deviceLocked, lockPolicy) { IslandStateManager.displayed(rawNotification) }
     val progressNotification by IslandStateManager.activeProgress.collectAsState()
     val recording by IslandStateManager.screenRecordingState.collectAsState()
     val charging by IslandStateManager.activeCharging.collectAsState()

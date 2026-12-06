@@ -17,4 +17,13 @@ object IslandFlags {
     @Volatile
     @JvmField
     var tieredArbiter: Boolean = false
+
+    /**
+     * A5.2: while locked, the island follows the lock screen's privacy (Redaction): secret
+     * notifications hidden, private ones as their public version when sensitive content is off,
+     * no reply or buttons on messages. Off until the owner approves the redacted card.
+     */
+    @Volatile
+    @JvmField
+    var lockScreenRedaction: Boolean = false
 }

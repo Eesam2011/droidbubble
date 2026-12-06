@@ -60,4 +60,6 @@
     <string name="speech_send_reply">Send reply</string>
     <string name="speech_cancel_reply">Cancel reply</string>
     <string name="speech_overtime">%1$s over</string>
+    <!-- A5.2: a private notification on the locked island, when its app gave no public version -->
+    <string name="island_locked_new_notification">New notification</string>
 </resources>

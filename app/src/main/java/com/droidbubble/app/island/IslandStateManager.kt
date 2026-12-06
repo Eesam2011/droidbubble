@@ -428,12 +428,28 @@ object IslandStateManager {
     /**
      * The state the scene is derived from, read now (F1.4). Main thread only.
      */
+    /** A5.2: "New notification", set from resources by the overlay service. */
+    @Volatile
+    var lockedFallbackText: String = "New notification"
+
+    /**
+     * A5.2: the notification as the island may show it now (Redaction while locked, when
+     * IslandFlags.lockScreenRedaction is on). Null when it must not show at all.
+     */
+    fun displayed(n: NotificationInfo?): NotificationInfo? {
+        if (!IslandFlags.lockScreenRedaction) return n
+        val lock = com.droidbubble.app.island.activity.privacy.LockContext(
+            _isDeviceLocked.value, com.droidbubble.app.island.activity.privacy.LockScreenPolicyHolder.policy.value,
+        )
+        return com.droidbubble.app.island.activity.privacy.Redaction.redact(n, lock, lockedFallbackText)
+    }
+
     fun snapshotInputs(flashlightSolo: Boolean = _flashlightSolo.value) = com.droidbubble.app.island.scene.IslandInputs(
         isExpanded = _isExpanded.value,
         expandedPriority = _expandedPriority.value,
         isPopIn = _isPopInActive.value,
         media = _activeMedia.value,
-        notification = _activeNotification.value,
+        notification = displayed(_activeNotification.value),
         progress = _activeProgress.value,
         recording = _screenRecordingState.value,
         charging = _activeCharging.value,

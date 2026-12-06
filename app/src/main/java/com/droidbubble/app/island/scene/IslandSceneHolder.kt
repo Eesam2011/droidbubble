@@ -40,6 +40,8 @@ class IslandSceneHolder(
                 m.isBluetoothConnected, m.connectionAlert, m.activeRingerMode, m.isFlashlightOn,
                 m.activeCallState, m.foregroundPackage, m.userHidden, m.userMinimized,
                 m.isDeviceLocked, m.flashlightSolo,
+                // A5.2: the lock screen's privacy settings change what may show
+                com.droidbubble.app.island.activity.privacy.LockScreenPolicyHolder.policy,
             )
             return combine(sources) { Unit }.map { m.snapshotInputs() }
         }
