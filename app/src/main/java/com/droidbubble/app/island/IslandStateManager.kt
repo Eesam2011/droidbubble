@@ -9,6 +9,7 @@ import com.droidbubble.app.island.activity.ActivityStore
 import com.droidbubble.app.island.activity.LegacySlots
 import com.droidbubble.app.island.activity.LegacySpecMapper
 import com.droidbubble.app.island.activity.projectLegacySlots
+import com.droidbubble.app.island.scene.priorities
 import com.droidbubble.app.model.ActiveCallState
 import com.droidbubble.app.model.IslandPriority
 import com.droidbubble.app.model.MediaInfo
@@ -470,19 +471,30 @@ object IslandStateManager {
     val isOccupied: Boolean
         get() = isCallActive || isRecordingActive || isNotificationActive || isMediaActive || isProgressActive || isChargingActive || isUnlockActive || isBluetoothActive || isFlashlightActive || isRingerModeActive
 
-    // Live priority determination: Call is top priority, then Media, Flashlight, Progress, Screen Recording, and Notification alerts last
-    val currentPriority: IslandPriority
-        get() {
-            return when {
-                isCallActive -> IslandPriority.CALL
-                isMediaActive -> IslandPriority.MEDIA
-                isFlashlightActive -> IslandPriority.FLASHLIGHT
-                isProgressActive -> IslandPriority.PROGRESS
-                _screenRecordingState.value.isRecording -> IslandPriority.SCREEN_RECORDING
-                _activeNotification.value != null -> IslandPriority.POP_NOTIFICATION
-                else -> IslandPriority.IDLE
-            }
+    /**
+     * A2.2: what a plain expand() opens, by the same tiered arbiter the scene uses (it replaces the
+     * old fixed call > media > flashlight > download > recording > notification order). The user's
+     * drag order isn't known here; it only breaks ties between media, downloads and the torch.
+     */
+    private fun primaryNow(): IslandPriority {
+        if (isCallActive) return IslandPriority.CALL
+        if (!IslandFlags.tieredArbiter) return when {
+            // The order before A2.2, kept while its switch is off
+            isMediaActive -> IslandPriority.MEDIA
+            isFlashlightActive -> IslandPriority.FLASHLIGHT
+            isProgressActive -> IslandPriority.PROGRESS
+            _screenRecordingState.value.isRecording -> IslandPriority.SCREEN_RECORDING
+            _activeNotification.value != null -> IslandPriority.POP_NOTIFICATION
+            else -> IslandPriority.IDLE
         }
+        val i = snapshotInputs()
+        val visible = com.droidbubble.app.island.scene.VisibleSlots(
+            notification = i.notification != null, progress = i.progress != null, media = i.media != null,
+            recording = i.recording.isRecording, flashlight = i.isFlashlightOn,
+        )
+        return com.droidbubble.app.island.scene.arbitrateSlots(i, com.droidbubble.app.model.IslandSettings(), visible)
+            .priorities().firstOrNull() ?: IslandPriority.IDLE
+    }
 
     fun updateFlashlightState(enabled: Boolean, level: Int = _flashlightLevel.value, maxLevel: Int = 4) {
         if (enabled && !_isFlashlightOn.value) restoreIsland()
@@ -923,7 +935,7 @@ object IslandStateManager {
     fun expand(priority: IslandPriority? = null) {
         CrashLog.breadcrumb("state", "expand priority=${priority?.name ?: "current"}")
         _isPeeking.value = false
-        val resolved = priority ?: currentPriority
+        val resolved = priority ?: primaryNow()
         if (resolved == IslandPriority.POP_NOTIFICATION) {
             autoDismissNotificationJob?.cancel()
         }

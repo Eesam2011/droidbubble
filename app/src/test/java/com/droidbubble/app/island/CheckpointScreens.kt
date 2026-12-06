@@ -74,6 +74,7 @@ class CheckpointScreens(private val case: Case) {
     fun tearDown() {
         h.unfreezeClock()
         IslandTokens.highContrast = false
+        IslandFlags.tieredArbiter = false
         IslandStateManager.resetForTest()
     }
 
@@ -246,6 +247,32 @@ class CheckpointScreens(private val case: Case) {
             },
         )
 
+        /** A2.2: each state the tiers change, in the old order and the new one (-Pcheckpoint=CP72). */
+        private fun tiers(): List<Case> {
+            val timer = { IslandStateManager.updateNotification(IslandFixtures.timer) }
+            val music = { IslandStateManager.updateMedia(IslandFixtures.song) }
+            val states: List<Pair<String, () -> Unit>> = listOf(
+                "timer_music" to { music(); timer() },
+                "recorder_music" to { music(); IslandStateManager.updateNotification(IslandFixtures.recorder) },
+                "screenrec_music" to { music(); IslandStateManager.updateRecordingState(ScreenRecordingState(isRecording = true, durationSeconds = 42)) },
+                "message_torch" to { IslandStateManager.updateFlashlightState(true, level = 3); IslandStateManager.updateNotification(IslandFixtures.message()) },
+                "message_music" to { music(); IslandStateManager.updateNotification(IslandFixtures.message()) },
+                "timer_music_expanded" to { music(); timer(); IslandStateManager.expand(null) },
+                "alarm_music_expanded" to { music(); IslandStateManager.updateNotification(IslandFixtures.alarmRinging) },
+            )
+            val dragged = BASE.copy(featurePriorities = listOf("NOTIFICATION", "MEDIA", "PROGRESS", "RECORDING", "FLASHLIGHT"))
+            return states.flatMap { (name, setUp) ->
+                listOf(false, true).flatMap { tiered ->
+                    listOf("" to BASE, "_dragged" to dragged).map { (tag, settings) ->
+                        Case("a22_${name}${tag}__${if (tiered) "new" else "old"}", setOf(72), settings = settings) {
+                            IslandFlags.tieredArbiter = tiered
+                            setUp()
+                        }
+                    }
+                }
+            }
+        }
+
         /** CP1 judges the card corners at expandedScale 0.8, 1.1 (the default) and 1.3. */
         private fun scaled(): List<Case> = listOf(0.8f, 1.3f).flatMap { s ->
             val tag = "s" + String.format(Locale.US, "%.1f", s).replace('.', '_')
@@ -340,7 +367,7 @@ class CheckpointScreens(private val case: Case) {
         val all: List<Case> by lazy {
             val both = listOf(1f, 1.3f)
             atFontScales(compact() + expanded() + backdrops() + overtime(), both) +
-                atFontScales(scaled() + keylines() + highContrast(), listOf(1f))
+                atFontScales(scaled() + keylines() + highContrast() + tiers(), listOf(1f))
         }
 
         @JvmStatic

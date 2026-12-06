@@ -54,8 +54,38 @@ fun deriveIslandScene(inputs: IslandInputs, settings: IslandSettings, env: Islan
         (if (isFlashlight) 1 else 0)
     val isDual = !isCharging && !isUnlock && !isBluetooth && !isRingerMode && activeCount >= 2
 
-    // Primary and secondary follow settings.featurePriorities; calls and priority apps go first
-    val ordered = buildList {
+    // A2.2: the tiered arbiter ranks what is visible (ringing calls and alarms, then live
+    // activities, then the drag order, then messages); IslandFlags.tieredArbiter = false
+    // restores the old walk over the drag order
+    val ordered = if (com.droidbubble.app.island.IslandFlags.tieredArbiter) {
+        arbitrateSlots(
+            inputs, settings,
+            VisibleSlots(notification = isNotification, progress = isProgress, media = isMedia, recording = isRecording, flashlight = isFlashlight),
+        ).priorities()
+    } else legacyOrder(inputs, settings, isNotification, isMedia, isProgress, isRecording, isFlashlight)
+    val basePrimary: IslandPriority = ordered.firstOrNull() ?: IslandPriority.IDLE
+    val baseSecondary: IslandPriority? = when {
+        !isDual -> null
+        ordered.size >= 2 -> {
+            if (inputs.isPopIn && isNotification && basePrimary != IslandPriority.POP_NOTIFICATION) {
+                IslandPriority.POP_NOTIFICATION
+            } else {
+                ordered[1]
+            }
+        }
+        else -> null
+    }
+    return finishScene(inputs, settings, basePrimary, baseSecondary, isDual, activeCount, isOccupied, isRecording, isProgress,
+        isNotification, isMedia, isFlashlight, isCharging, isUnlock, isBluetooth, isRingerMode)
+}
+
+/** The order before A2.2: settings.featurePriorities, with calls and priority apps first. */
+private fun legacyOrder(
+    inputs: IslandInputs, settings: IslandSettings,
+    isNotification: Boolean, isMedia: Boolean, isProgress: Boolean, isRecording: Boolean, isFlashlight: Boolean,
+): List<IslandPriority> {
+    val currentNotif = inputs.notification
+    return buildList {
         if (isNotification && (currentNotif?.isCall == true || currentNotif?.packageName in settings.priorityApps)) {
             add(IslandPriority.POP_NOTIFICATION)
         }
@@ -72,19 +102,15 @@ fun deriveIslandScene(inputs: IslandInputs, settings: IslandSettings, env: Islan
             add(IslandPriority.FLASHLIGHT)
         }
     }
+}
 
-    val basePrimary: IslandPriority = ordered.firstOrNull() ?: IslandPriority.IDLE
-    val baseSecondary: IslandPriority? = when {
-        !isDual -> null
-        ordered.size >= 2 -> {
-            if (inputs.isPopIn && isNotification && basePrimary != IslandPriority.POP_NOTIFICATION) {
-                IslandPriority.POP_NOTIFICATION
-            } else {
-                ordered[1]
-            }
-        }
-        else -> null
-    }
+private fun finishScene(
+    inputs: IslandInputs, settings: IslandSettings,
+    basePrimary: IslandPriority, baseSecondary: IslandPriority?,
+    isDual: Boolean, activeCount: Int, isOccupied: Boolean,
+    isRecording: Boolean, isProgress: Boolean, isNotification: Boolean, isMedia: Boolean, isFlashlight: Boolean,
+    isCharging: Boolean, isUnlock: Boolean, isBluetooth: Boolean, isRingerMode: Boolean,
+): IslandScene {
 
     val isFlashlightSolo = inputs.flashlightSolo && isFlashlight
     val primary = if (isFlashlightSolo) IslandPriority.FLASHLIGHT else basePrimary

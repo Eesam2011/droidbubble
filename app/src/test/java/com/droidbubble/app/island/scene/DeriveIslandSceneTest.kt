@@ -83,17 +83,24 @@ class DeriveIslandSceneTest {
         // ---- pairs (default order: MEDIA, PROGRESS, RECORDING, NOTIFICATION, FLASHLIGHT) ----
         Row("media + message", IslandInputs(media = song, notification = message), mode = IslandMode.DUAL, primary = MEDIA, secondary = POP_NOTIFICATION),
         Row("media + progress", IslandInputs(media = song, progress = download), mode = IslandMode.DUAL, primary = MEDIA, secondary = PROGRESS),
-        Row("media + recording", IslandInputs(media = song, recording = recordingOn), mode = IslandMode.DUAL, primary = MEDIA, secondary = SCREEN_RECORDING),
+        // A2.2: screen recording is live (T1), so it leads music whatever the drag order
+        Row("media + recording", IslandInputs(media = song, recording = recordingOn), mode = IslandMode.DUAL, primary = SCREEN_RECORDING, secondary = MEDIA),
         Row("media + flashlight", IslandInputs(media = song, isFlashlightOn = true), mode = IslandMode.DUAL, primary = MEDIA, secondary = FLASHLIGHT),
-        Row("progress + recording", IslandInputs(progress = download, recording = recordingOn), mode = IslandMode.DUAL, primary = PROGRESS, secondary = SCREEN_RECORDING),
+        Row("progress + recording", IslandInputs(progress = download, recording = recordingOn), mode = IslandMode.DUAL, primary = SCREEN_RECORDING, secondary = PROGRESS),
         Row("progress + message", IslandInputs(progress = download, notification = message), mode = IslandMode.DUAL, primary = PROGRESS, secondary = POP_NOTIFICATION),
         Row("recording + message", IslandInputs(recording = recordingOn, notification = message), mode = IslandMode.DUAL, primary = SCREEN_RECORDING, secondary = POP_NOTIFICATION),
-        Row("message + flashlight", IslandInputs(notification = message, isFlashlightOn = true), mode = IslandMode.DUAL, primary = POP_NOTIFICATION, secondary = FLASHLIGHT),
-        Row("three activities: the third is not shown", IslandInputs(media = song, notification = recorder, progress = download), mode = IslandMode.DUAL, primary = MEDIA, secondary = PROGRESS),
+        // A2.2: a message (T3) comes after anything ongoing, the torch included
+        Row("message + flashlight", IslandInputs(notification = message, isFlashlightOn = true), mode = IslandMode.DUAL, primary = FLASHLIGHT, secondary = POP_NOTIFICATION),
+        // A2.2: the voice recorder is live (T1) and leads; media and the download follow the drag order
+        Row("three activities: the third is not shown", IslandInputs(media = song, notification = recorder, progress = download), mode = IslandMode.DUAL, primary = POP_NOTIFICATION, secondary = MEDIA),
         // ---- promotion and reordering ----
         Row("a call goes first", IslandInputs(media = song, notification = call), mode = IslandMode.DUAL, primary = POP_NOTIFICATION, secondary = MEDIA),
         Row("a priority app goes first", IslandInputs(media = song, notification = message), base.copy(priorityApps = setOf("com.whatsapp")), IslandMode.DUAL, POP_NOTIFICATION, MEDIA),
-        Row("reordered: notification before media", IslandInputs(media = song, notification = message), base.copy(featurePriorities = listOf("NOTIFICATION", "MEDIA")), IslandMode.DUAL, POP_NOTIFICATION, MEDIA),
+        // A2.2: the drag order sorts inside a tier; it can't lift a message (T3) above media (T2)
+        Row("reordered: notification before media", IslandInputs(media = song, notification = message), base.copy(featurePriorities = listOf("NOTIFICATION", "MEDIA")), IslandMode.DUAL, MEDIA, POP_NOTIFICATION),
+        Row("reordered: progress before media", IslandInputs(media = song, progress = download), base.copy(featurePriorities = listOf("PROGRESS", "MEDIA")), IslandMode.DUAL, PROGRESS, MEDIA),
+        // A2.2: a live recorder leads music; a ringing alarm too
+        Row("recorder + media", IslandInputs(media = song, notification = recorder), mode = IslandMode.DUAL, primary = POP_NOTIFICATION, secondary = MEDIA),
         Row("flashlight missing from the stored order goes last", IslandInputs(media = song, isFlashlightOn = true), base.copy(featurePriorities = listOf("MEDIA", "PROGRESS", "RECORDING", "NOTIFICATION")), IslandMode.DUAL, MEDIA, FLASHLIGHT),
         Row("flashlight alone, missing from the stored order", IslandInputs(isFlashlightOn = true), base.copy(featurePriorities = listOf("MEDIA")), IslandMode.COMPACT, FLASHLIGHT),
         Row("pop-in swaps the notification into the bubble", IslandInputs(media = song, progress = download, notification = message, isPopIn = true), mode = IslandMode.DUAL, primary = MEDIA, secondary = POP_NOTIFICATION),
@@ -127,13 +134,29 @@ class DeriveIslandSceneTest {
     )
 
     @Test
+    fun flagOff_restoresTheOldOrder() {
+        com.droidbubble.app.island.IslandFlags.tieredArbiter = false
+        try {
+            assertEquals(MEDIA, scene(IslandInputs(media = song, recording = recordingOn)).primary)
+            assertEquals(POP_NOTIFICATION, scene(IslandInputs(notification = message, isFlashlightOn = true)).primary)
+            assertEquals(POP_NOTIFICATION, scene(IslandInputs(media = song, notification = message), base.copy(featurePriorities = listOf("NOTIFICATION", "MEDIA"))).primary)
+        } finally {
+            com.droidbubble.app.island.IslandFlags.tieredArbiter = false
+        }
+    }
+
+    @Test
     fun table() {
         assertTrue("at least 30 rows", rows.size >= 30)
-        val failures = rows.mapNotNull { row ->
+        // A2.2: the table describes the tiered order (its switch is off until the owner approves)
+        com.droidbubble.app.island.IslandFlags.tieredArbiter = true
+        val failures = try { rows.mapNotNull { row ->
             val s = scene(row.inputs, row.settings ?: base)
             val actual = "mode=${s.mode} primary=${s.primary} secondary=${s.secondary} alert=${s.alert}"
             val expected = "mode=${row.mode} primary=${row.primary} secondary=${row.secondary} alert=${row.alert}"
             if (actual == expected) null else "${row.name}\n  expected: $expected\n  actual:   $actual"
+        } } finally {
+            com.droidbubble.app.island.IslandFlags.tieredArbiter = false
         }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }

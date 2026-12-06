@@ -1,0 +1,20 @@
+package com.droidbubble.app.island
+
+/**
+ * Code-level switches for changes that may need a quick way back for one release. Not settings:
+ * nothing in the app's UI shows them.
+ */
+object IslandFlags {
+    /**
+     * A2.2: the scene orders activities with the tiered arbiter (A2.1). False keeps the old walk
+     * over the user's drag order (with calls and priority apps first).
+     *
+     * Off until the owner approves the new order with before/after screenshots: it changes which
+     * activity leads the pill (a recorder or timer ahead of music, a message after the torch). When
+     * turning it on, re-record the S1 goldens (media_recorder_download is the one state that
+     * changes) and drop the flag after a release.
+     */
+    @Volatile
+    @JvmField
+    var tieredArbiter: Boolean = false
+}
