@@ -48,6 +48,8 @@ object FixtureGolden {
         "nav/gmaps_turn_en|defaults" to "flow=progress kind=NONE incoming=false answer=false decline=false pause=false stop=false",
         "nav/waze_en|messages_on" to "flow=progress kind=NONE incoming=false answer=false decline=false pause=false stop=true",
         "nav/waze_en|defaults" to "flow=progress kind=NONE incoming=false answer=false decline=false pause=false stop=true",
+        "ongoing/focus_session_en|messages_on" to "flow=none",
+        "ongoing/focus_session_en|defaults" to "flow=none",
         "progress/careem_ongoing_ar|messages_on" to "flow=notification kind=TRACKING incoming=false answer=false decline=false pause=false stop=false",
         "progress/careem_ongoing_ar|defaults" to "flow=notification kind=TRACKING incoming=false answer=false decline=false pause=false stop=false",
         "progress/chrome_download_hi|messages_on" to "flow=progress kind=NONE incoming=false answer=false decline=false pause=true stop=true",

@@ -1,0 +1,21 @@
+{
+  "pkg": "com.example.focusflow",
+  "appLabel": "FocusFlow",
+  "locale": "en-US",
+  "channelId": "session",
+  "importance": 2,
+  "flags": [
+    "ONGOING_EVENT",
+    "FOREGROUND_SERVICE"
+  ],
+  "extras": {
+    "android.title": "Focus session",
+    "android.text": "Deep work in progress"
+  },
+  "actions": [
+    {
+      "title": "End session"
+    }
+  ],
+  "source": "synthetic (an ongoing foreground-service notification with no timer, A8.1 pin)"
+}

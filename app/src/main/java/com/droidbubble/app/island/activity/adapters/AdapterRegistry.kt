@@ -59,7 +59,7 @@ object AdapterRegistry {
      * Ordered: the first adapter that accepts and returns an outcome wins. A3.2–A3.6 and A8.1 add
      * theirs ahead of [LegacyAdapter], which encodes today's rules and is always last.
      */
-    val chain: List<NotificationAdapter> = listOf(CallStyleAdapter, NavigationAdapter, LiveUpdateAdapter, LegacyAdapter)
+    val chain: List<NotificationAdapter> = listOf(CallStyleAdapter, NavigationAdapter, LiveUpdateAdapter, PinnedAdapter, LegacyAdapter)
 
     /** Null only when every adapter failed; a failing adapter writes a breadcrumb and the next one runs. */
     fun adapt(n: NotificationSnapshot, ctx: AdapterContext, chain: List<NotificationAdapter> = this.chain): AdapterOutcome? =

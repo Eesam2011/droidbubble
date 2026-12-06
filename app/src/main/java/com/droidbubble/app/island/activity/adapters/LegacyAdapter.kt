@@ -30,7 +30,13 @@ object LegacyAdapter : NotificationAdapter {
 
     override fun accepts(n: NotificationSnapshot) = true
 
-    override fun adapt(n: NotificationSnapshot, ctx: AdapterContext): AdapterOutcome {
+    override fun adapt(n: NotificationSnapshot, ctx: AdapterContext): AdapterOutcome = adaptWith(n, ctx, pinned = false)
+
+    /**
+     * Today's rules. [pinned] (A8.1, PinnedAdapter) counts the notification as a live activity, so
+     * the "persistent", "silent" and "app on screen" drops don't apply; the kind toggles still do.
+     */
+    fun adaptWith(n: NotificationSnapshot, ctx: AdapterContext, pinned: Boolean): AdapterOutcome {
         val packageName = n.packageName
         val settings = ctx.settings
         // Live progress tracking (Google Play Store, downloads, transfers, navigation)
@@ -58,7 +64,7 @@ object LegacyAdapter : NotificationAdapter {
         val ongoingLike = isOngoing || isForegroundServiceNotif
         // B4.2: a ride, sports or recorder app only counts when its notification is ongoing; an
         // upcoming alarm isn't always ongoing, so the clock clause stays as it is.
-        val isLiveCandidate = isAlert || isPromoted ||
+        val isLiveCandidate = pinned || isAlert || isPromoted ||
             (ongoingLike && (isTrackingPackage(packageName) || isSportsPackage(packageName) || isRecorderPackage(packageName))) ||
             (isClockPackage(packageName) && ("alarm" in rawWords || "snooz" in rawWords))
         val isNavCategory = n.category == Notification.CATEGORY_NAVIGATION

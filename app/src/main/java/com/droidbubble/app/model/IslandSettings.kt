@@ -72,6 +72,8 @@ data class IslandSettings(
     val blockedPackages: Set<String> = emptySet(),
     // Apps whose notifications take over the main pill (e.g. WhatsApp while music plays)
     val priorityApps: Set<String> = emptySet(),
+    /** A8.1: ongoing notification channels shown as live activities, as `packageName|channelId`. */
+    val pinnedChannels: Set<String> = emptySet(),
     val restartOnBoot: Boolean = true,
     val bubbleEffectEnabled: Boolean = true,
     val dismissMediaOnPause: Boolean = false,
