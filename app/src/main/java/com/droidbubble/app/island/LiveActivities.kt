@@ -720,11 +720,23 @@ private fun LiveEyebrow(text: String, color: Color, layout: LiveLayout) {
  */
 @Composable
 fun LiveWaveform(color: Color, active: Boolean, modifier: Modifier = Modifier, bars: Int = 27) {
-    MicLevelEffect(active = active)
-    val useMic = active && MicLevelMeter.hasSignal
+    // A9.1: with IslandFlags.waveformWithoutMic the mic is never opened; the wobble moves while
+    // another app records
+    val withoutMic = com.droidbubble.app.island.IslandFlags.waveformWithoutMic
+    MicLevelEffect(active = active && !withoutMic)
+    val otherAppRecording by com.droidbubble.app.sources.SystemSignals.micInUse.collectAsState()
+    val source = WaveformSourceRule.pick(
+        active = active,
+        withoutMic = withoutMic,
+        micSignalKnown = com.droidbubble.app.island.IslandFlags.systemSources,
+        otherAppRecording = otherAppRecording,
+        micHasSignal = MicLevelMeter.hasSignal,
+    )
+    val useMic = source == WaveformSource.MIC
+    val moving = source == WaveformSource.MOVING
     var phase by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(active, useMic) {
-        if (!active || useMic) return@LaunchedEffect
+    LaunchedEffect(moving) {
+        if (!moving) return@LaunchedEffect
         val start = withInfiniteAnimationFrameMillis { it }
         while (true) {
             withInfiniteAnimationFrameMillis { phase = (it - start) / 1000f }
@@ -757,7 +769,7 @@ fun LiveWaveform(color: Color, active: Boolean, modifier: Modifier = Modifier, b
             val x = step * (i + 0.5f)
             val edge = sin(PI * (i + 0.5) / bars).toFloat() // 0 at the ends, 1 in the middle
             val shape = 0.3f + 0.7f * abs(sin(i * 2.17f + 0.4f))
-            val wobble = if (active) 0.55f + 0.45f * sin(phase * (2.4f + (i % 5) * 0.6f) + i * 1.3f) else 0.35f
+            val wobble = if (moving) 0.55f + 0.45f * sin(phase * (2.4f + (i % 5) * 0.6f) + i * 1.3f) else 0.35f
             val h = (size.height * (0.14f + 0.86f * shape * wobble * (0.45f + 0.55f * edge))).coerceIn(stroke, size.height)
             drawLine(
                 color = color.copy(alpha = (0.18f + 0.82f * edge).coerceIn(0f, 1f)),

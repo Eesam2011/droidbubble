@@ -68,4 +68,13 @@ object IslandFlags {
     @Volatile
     @JvmField
     var screenRecordingCallback: Boolean = false
+
+    /**
+     * A9.1: the recorder waveform stops opening the microphone and moves with the existing wobble
+     * while another app records (the A7.8 callback when systemSources is on, else the card's own
+     * state). Off: today's real mic level. A motion change, so it waits for the owner.
+     */
+    @Volatile
+    @JvmField
+    var waveformWithoutMic: Boolean = false
 }

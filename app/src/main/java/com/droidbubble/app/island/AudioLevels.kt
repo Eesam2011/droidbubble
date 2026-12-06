@@ -286,6 +286,8 @@ object MicLevelMeter {
         try {
             record.startRecording()
             val ourSession = record.audioSessionId
+            // A7.8: our own capture is never "another app is using the mic"
+            com.droidbubble.app.sources.SystemSources.ownAudioSessions = setOf(ourSession)
             val buf = ShortArray(if (AudioPowerPolicy.lowPower) CHUNK_LOW_POWER else CHUNK)
             var reads = 0
             var ownSilencedReads = 0
@@ -330,6 +332,7 @@ object MicLevelMeter {
         } finally {
             runCatching { record.stop() }
             record.release()
+            com.droidbubble.app.sources.SystemSources.ownAudioSessions = emptySet()
             main.post {
                 if (worker === me) worker = null
                 if (worker == null) hasSignal = false
