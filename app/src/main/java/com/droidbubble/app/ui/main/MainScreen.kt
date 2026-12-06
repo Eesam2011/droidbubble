@@ -2599,7 +2599,7 @@ fun AccessibilityPage(
                             }
                         )
                     }
-                    SettingsCardItem(position = GroupPosition.BOTTOM, isActive = settings.spokenAlerts) {
+                    SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.spokenAlerts) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text("Spoken Alerts", fontWeight = FontWeight.SemiBold) },
@@ -2611,6 +2611,23 @@ fun AccessibilityPage(
                                 Switch(
                                     checked = settings.spokenAlerts,
                                     onCheckedChange = { on -> onUpdateSettings { it.copy(spokenAlerts = on) } }
+                                )
+                            }
+                        )
+                    }
+                    // A2.4: "+N" beside the bubble
+                    SettingsCardItem(position = GroupPosition.BOTTOM, isActive = settings.showOverflowCounter) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Show +N Counter", fontWeight = FontWeight.SemiBold) },
+                            supportingContent = { Text("When more activities are running than the island can show, a small \"+2\" sits beside the bubble. Tap it to see the next one.") },
+                            leadingContent = {
+                                Icon(AppIcons.Apps, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            },
+                            trailingContent = {
+                                Switch(
+                                    checked = settings.showOverflowCounter,
+                                    onCheckedChange = { on -> onUpdateSettings { it.copy(showOverflowCounter = on) } }
                                 )
                             }
                         )

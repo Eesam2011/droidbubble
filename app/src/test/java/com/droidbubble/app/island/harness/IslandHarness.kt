@@ -137,7 +137,7 @@ class IslandHarness(
             },
             useUnmergedTree = true
         ).fetchSemanticsNodes().map { it.boundsInRoot }
-        val rects = listOf(IslandTestTags.PILL, IslandTestTags.BUBBLE, IslandTestTags.CARD)
+        val rects = listOf(IslandTestTags.PILL, IslandTestTags.BUBBLE, IslandTestTags.CARD, IslandTestTags.OVERFLOW)
             .flatMap { tag -> rule.onAllNodesWithTag(tag).fetchSemanticsNodes().map { it.boundsInRoot } } + contentRoots
         // Draw the window ourselves: captureToImage waits for a new frame, which never comes
         // while the clock is frozen

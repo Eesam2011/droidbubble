@@ -254,6 +254,8 @@ internal fun IslandShell(
 
     // Tapping the flashlight expands only the flashlight card (latched in the state manager, F1.5)
     val flashlightSolo by IslandStateManager.flashlightSolo.collectAsState()
+    // A2.4: taps on the "+N" counter
+    val secondaryRotation by IslandStateManager.secondaryRotation.collectAsState()
 
     val view = LocalView.current
     val context = LocalContext.current
@@ -312,6 +314,7 @@ internal fun IslandShell(
         userMinimized = userMinimized,
         isDeviceLocked = isDeviceLocked,
         flashlightSolo = flashlightSolo,
+        secondaryRotation = secondaryRotation,
     )
     val fullscreen by com.droidbubble.app.island.activity.privacy.FullscreenState.isFullscreen.collectAsState()
     val sceneEnv = IslandEnv(
@@ -1587,16 +1590,26 @@ internal fun IslandShell(
             }
 
             // A2.4: "+N" beside the bubble when more activities wait; a tap puts the next one in the
-            // bubble. The bubble's own surface (black), a squircle capsule, no new hue.
+            // bubble. A circle mirroring the bubble on the pill's other side: the bubble's size,
+            // surface and gap to the pill. No new hue.
             val overflowCount = scene.overflowCount
             if (overflowCount > 0 && scene.emergesBubble && animatedBubbleOffsetX > bubbleSize) {
-                val counterX = with(LocalDensity.current) { (animatedBubbleOffsetX + bubbleSize / 2f + 15.dp).roundToPx() }
+                val counterX = with(LocalDensity.current) { -animatedBubbleOffsetX.roundToPx() }
                 val counterLabel = if (overflowCount == 1) "1 more activity" else "$overflowCount more activities"
                 Box(
                     modifier = Modifier
-                        .testTag("island.overflow")
+                        .testTag(IslandTestTags.OVERFLOW)
                         .offset { IntOffset(x = counterX, y = 0) }
-                        .height(bubbleSize)
+                        .size(bubbleSize)
+                        .clip(IslandShapeCache.get(bubbleSize / 2))
+                        .background(Color.Black)
+                        .then(
+                            if (bubbleOutline != null) {
+                                Modifier.islandKeyline({ bubbleOutline.colorAt(1f) }, bubbleOutline.width) {
+                                    IslandShapeCache.get(bubbleSize / 2)
+                                }
+                            } else Modifier
+                        )
                         .semantics(mergeDescendants = true) {
                             contentDescription = counterLabel
                             customActions = listOf(
@@ -1611,19 +1624,12 @@ internal fun IslandShell(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(IslandShapeCache.get(9.dp))
-                            .background(Color.Black)
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        com.droidbubble.app.island.RollingNumberText(
-                            text = "+$overflowCount",
-                            color = IslandTokens.ControlLight,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+                    com.droidbubble.app.island.RollingNumberText(
+                        text = "+$overflowCount",
+                        color = IslandTokens.ControlLight,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
 

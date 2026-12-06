@@ -66,6 +66,8 @@ data class IslandSettings(
     val highContrast: Boolean = false,
     // Accessibility: read "Time's up", alarms and the caller's name aloud
     val spokenAlerts: Boolean = false,
+    // A2.4: the "+N" counter beside the bubble when more activities are waiting
+    val showOverflowCounter: Boolean = true,
     // Accessibility: no bounces, stretches or shakes; shapes move without overshoot and content fades (M5)
     val reduceMotion: Boolean = false,
     val animationSpeed: Float = 0.7f,

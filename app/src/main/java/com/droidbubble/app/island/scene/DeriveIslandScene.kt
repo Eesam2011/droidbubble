@@ -172,6 +172,6 @@ private fun finishScene(
         isExpanded = inputs.isExpanded,
         userHidden = inputs.userHidden,
         userMinimized = inputs.userMinimized,
-        overflowCount = if (alert == null && !isFlashlightSolo) overflowCount else 0,
+        overflowCount = if (settings.showOverflowCounter && alert == null && !isFlashlightSolo) overflowCount else 0,
     )
 }

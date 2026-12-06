@@ -302,6 +302,8 @@ fun extractMediaAccentColor(bitmap: Bitmap?): Color = com.droidbubble.app.island
 object IslandTestTags {
     const val PILL = "island_pill"
     const val BUBBLE = "island_bubble"
+    /** A2.4: the "+N" counter beside the bubble. */
+    const val OVERFLOW = "island_overflow"
     const val CARD = "island_card"
     /** Card 2, the second activity's card in dual mode (not part of the S1 golden). */
     const val CARD2 = "island_card2"
