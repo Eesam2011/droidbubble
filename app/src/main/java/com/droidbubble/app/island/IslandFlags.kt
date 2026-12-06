@@ -49,4 +49,23 @@ object IslandFlags {
     @Volatile
     @JvmField
     var navigationRow: Boolean = false
+
+    /**
+     * A7.2-A7.8: the new system sources (low battery, "Charged", charge time left, a Bluetooth
+     * device's name, type and battery, VPN, the mic and camera in use). Off: their receivers and
+     * callbacks aren't registered, because nothing draws them until the owner approves the looks.
+     * The Bluetooth de-duplication and cooldown (A7.3) apply either way.
+     */
+    @Volatile
+    @JvmField
+    var systemSources: Boolean = false
+
+    /**
+     * A7.9: on Android 15+, a screen recording is also detected by the platform callback (within a
+     * second, in any language); the recorder's notification stays the fallback and owns the stop
+     * button. Off until it has been checked on a phone.
+     */
+    @Volatile
+    @JvmField
+    var screenRecordingCallback: Boolean = false
 }

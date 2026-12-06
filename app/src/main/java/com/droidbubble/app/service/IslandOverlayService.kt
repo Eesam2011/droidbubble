@@ -79,6 +79,7 @@ import android.os.Handler
 import android.os.Looper
 import com.droidbubble.app.model.IslandSettings
 import com.droidbubble.app.model.KeylineMode
+import com.droidbubble.app.model.ScreenRecordingState
 import com.droidbubble.app.island.layout.Keyline
 import kotlinx.coroutines.flow.flowOf
 import androidx.compose.ui.platform.LocalConfiguration
@@ -207,9 +208,16 @@ class IslandOverlayService : Service() {
         wifiCallback = null
     }
 
+    // A7.2-A7.8: the new system sources (their receivers and callbacks)
+    private val systemSources by lazy { com.droidbubble.app.sources.SystemSources(this) }
+
     private val powerReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val action = intent?.action ?: return
+            if (action in systemSources.extraActions) {
+                systemSources.onBroadcast(intent)
+                return
+            }
             Log.d("IslandOverlayService", "System broadcast received: $action")
             if (action == AudioManager.RINGER_MODE_CHANGED_ACTION || action == "android.media.INTERNAL_RINGER_MODE_CHANGED_ACTION") {
                 if (!currentSettings.showRingerMode) return
@@ -233,6 +241,8 @@ class IslandOverlayService : Service() {
                     com.droidbubble.app.island.activity.privacy.LockStateMachine.next(IslandStateManager.isDeviceLocked.value, com.droidbubble.app.island.activity.privacy.LockStateMachine.Event.USER_PRESENT, null)
                 )
                 IslandStateManager.triggerUnlockEvent()
+                systemSources.onKeyguard(false)
+                onBatteryReading()
                 return
             }
             if (action == Intent.ACTION_SCREEN_OFF) {
@@ -243,6 +253,7 @@ class IslandOverlayService : Service() {
                 // The lock screen belongs to systemui (ignored), so forget the last app: its
                 // notifications arriving while locked must still show
                 IslandStateManager.setForegroundPackage(null)
+                systemSources.onKeyguard(IslandStateManager.isDeviceLocked.value)
                 return
             }
             if (action == Intent.ACTION_SCREEN_ON) {
@@ -256,7 +267,8 @@ class IslandOverlayService : Service() {
             }
             if (action == android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED) {
                 if (!currentSettings.showBluetooth) return
-                IslandStateManager.triggerBluetoothEvent()
+                // A7.3: one glance per device per 10 minutes, ACL and profile events together
+                if (systemSources.onBluetoothConnect(intent)) IslandStateManager.triggerBluetoothEvent()
                 return
             }
             if (action == "android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED" ||
@@ -266,7 +278,7 @@ class IslandOverlayService : Service() {
                 if (!currentSettings.showBluetooth) return
                 val state = intent.getIntExtra(android.bluetooth.BluetoothProfile.EXTRA_STATE, -1)
                 if (state == android.bluetooth.BluetoothProfile.STATE_CONNECTED) {
-                    IslandStateManager.triggerBluetoothEvent()
+                    if (systemSources.onBluetoothConnect(intent)) IslandStateManager.triggerBluetoothEvent()
                     return
                 }
             }
@@ -283,6 +295,8 @@ class IslandOverlayService : Service() {
                 }
                 val wattage = BatteryUtils.getChargingWattage(ctx, batteryIntent)
                 IslandStateManager.triggerChargingEvent(pct, wattage)
+                // A7.2: a new plug session (charge time left); its glance is the one just shown
+                systemSources.onBatteryReading()
 
                 // Poll charging wattage at 400ms, 1000ms, 1700ms, and 2400ms so fast-charging negotiation updates live
                 serviceScope.launch {
@@ -433,6 +447,7 @@ class IslandOverlayService : Service() {
         val systemFilter = IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction("android.os.action.CHARGING")
+            systemSources.extraActions.forEach { addAction(it) }
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -452,6 +467,16 @@ class IslandOverlayService : Service() {
         ContextCompat.registerReceiver(this, powerReceiver, bluetoothFilter, ContextCompat.RECEIVER_EXPORTED)
 
         registerWifiCallback()
+        systemSources.start()
+    }
+
+    /** A7.2: a battery reading (plug-in, screen on): the charge time left, and "Charged" once per plug session. */
+    private fun onBatteryReading() {
+        val glance = systemSources.onBatteryReading()
+        if (glance == com.droidbubble.app.sources.BatteryGlance.Charged && currentSettings.showCharging) {
+            // The existing charging glance, at 100 %
+            IslandStateManager.triggerChargingEvent(100)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -951,6 +976,55 @@ class IslandOverlayService : Service() {
         } catch (e: Exception) {
             e.printStackTrace()
         }
+        registerScreenRecordingCallback()
+    }
+
+    // ---- A7.9: Android 15's screen-recording callback ----
+
+    private var screenRecordingCallback: java.util.function.Consumer<Int>? = null
+    private var callbackRecordingJob: kotlinx.coroutines.Job? = null
+
+    private fun registerScreenRecordingCallback() {
+        if (!com.droidbubble.app.island.IslandFlags.screenRecordingCallback) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM || screenRecordingCallback != null) return
+        val wm = windowManager ?: return
+        val callback = java.util.function.Consumer<Int> { state ->
+            onScreenRecordingState(state == WindowManager.SCREEN_RECORDING_STATE_VISIBLE)
+        }
+        runCatching {
+            val initial = wm.addScreenRecordingCallback(mainExecutor, callback)
+            screenRecordingCallback = callback
+            onScreenRecordingState(initial == WindowManager.SCREEN_RECORDING_STATE_VISIBLE)
+        }.onFailure { com.droidbubble.app.util.CrashLog.breadcrumb("sources", "screen recording callback: ${it.javaClass.simpleName}") }
+    }
+
+    private fun unregisterScreenRecordingCallback() {
+        val cb = screenRecordingCallback ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) runCatching { windowManager?.removeScreenRecordingCallback(cb) }
+        screenRecordingCallback = null
+    }
+
+    private fun onScreenRecordingState(visible: Boolean) {
+        val current = IslandStateManager.screenRecordingState.value
+        // The notification path owns a recording it found (it has the stop button)
+        val notificationRecording = current.isRecording && callbackRecordingJob == null
+        val decision = com.droidbubble.app.sources.ScreenRecordingDetector.merge(visible, notificationRecording)
+        if (decision.fromCallback && callbackRecordingJob == null) {
+            val start = android.os.SystemClock.elapsedRealtime()
+            callbackRecordingJob = serviceScope.launch {
+                while (true) {
+                    val seconds = (android.os.SystemClock.elapsedRealtime() - start) / 1000L
+                    IslandStateManager.updateRecordingState(ScreenRecordingState(isRecording = true, durationSeconds = seconds))
+                    kotlinx.coroutines.delay(1000L)
+                }
+            }
+        } else if (!decision.recording || !decision.fromCallback) {
+            if (callbackRecordingJob != null) {
+                callbackRecordingJob?.cancel()
+                callbackRecordingJob = null
+                if (!visible) IslandStateManager.updateRecordingState(ScreenRecordingState(isRecording = false))
+            }
+        }
     }
 
     /**
@@ -1210,6 +1284,9 @@ class IslandOverlayService : Service() {
     override fun onDestroy() {
         lockPolicyObserver?.let { runCatching { contentResolver.unregisterContentObserver(it) } }
         lockPolicyObserver = null
+        systemSources.stop()
+        unregisterScreenRecordingCallback()
+        callbackRecordingJob?.cancel()
         super.onDestroy()
         runCatching { getSystemService(android.hardware.display.DisplayManager::class.java)?.unregisterDisplayListener(displayListener) }
         com.droidbubble.app.island.IslandA11y.unregister()

@@ -328,7 +328,16 @@ class NotificationReceiverService : NotificationListenerService() {
         }
     }
 
+    /** A7.6: Do Not Disturb and Modes (the filter level only: a Mode's name is its owner's). */
+    override fun onInterruptionFilterChanged(interruptionFilter: Int) {
+        super.onInterruptionFilterChanged(interruptionFilter)
+        com.droidbubble.app.sources.SystemSignals.onInterruptionFilter(interruptionFilter)
+    }
+
     override fun onListenerConnected() {
+        // A7.6: the interruption filter now is the baseline, not a change
+        com.droidbubble.app.sources.SystemSignals.dndRules.reset()
+        runCatching { com.droidbubble.app.sources.SystemSignals.onInterruptionFilter(currentInterruptionFilter) }
         super.onListenerConnected()
         try {
             mediaSessionManager = getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
