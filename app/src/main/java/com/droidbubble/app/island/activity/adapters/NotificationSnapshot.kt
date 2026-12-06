@@ -62,6 +62,15 @@ data class NotificationSnapshot(
     val channelLockscreenVisibility: Int? = null,
     /** A5.1: Ranking.getLockscreenVisibilityOverride(), the user's per-app choice (-1000 = none). */
     val lockscreenOverride: Int? = null,
+    /** A3.2: CallStyle `android.callIsVideo` and `android.verificationText`. */
+    val callIsVideo: Boolean = false,
+    val verificationText: String? = null,
+    /** A3.3: `when` shown (`android.showWhen`), colorized, a custom content view. */
+    val showWhen: Boolean = false,
+    val isColorized: Boolean = false,
+    val hasCustomView: Boolean = false,
+    /** A3.4: the ProgressStyle journey, parsed from the raw keys [M]. */
+    val journey: ProgressJourney? = null,
 )
 
 /** A3.1: the parts read only for a notification an adapter keeps. */

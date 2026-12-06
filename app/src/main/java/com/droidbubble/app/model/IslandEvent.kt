@@ -92,7 +92,17 @@ data class NotificationInfo(
     // publicVersion's title and text, shown instead while the phone is locked
     val visibility: Int = 1,
     val publicTitle: String? = null,
-    val publicText: String? = null
+    val publicText: String? = null,
+    // A3.2: CallStyle's video flag, its verification line ("Verified by ..."), screening (type 3)
+    val callIsVideo: Boolean = false,
+    val callVerificationText: String? = null,
+    val callScreening: Boolean = false,
+    // A3.3: a `when` countdown in whole minutes, for a Live Update without shortCriticalText
+    val chipMinutes: Int? = null,
+    // A3.4: an Android 16 ProgressStyle (segments, points), when the app posted one
+    val journey: com.droidbubble.app.island.activity.adapters.ProgressJourney? = null,
+    // A3.6: distance, instruction and ETA of a navigation notification
+    val navigation: com.droidbubble.app.island.activity.adapters.NavigationParser.Navigation? = null
 ) {
     val hasProgress: Boolean
         get() = maxProgress > 0 || isIndeterminate || (progress >= 0 && maxProgress > 0)

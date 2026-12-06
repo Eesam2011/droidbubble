@@ -22,6 +22,8 @@ class AdapterContext(
     /** LiveTimerBaseStabilizer, owned by the listener: (key, raw base, base came from text) -> base. */
     val stabilizeBase: (String, Long, Boolean) -> Long,
     val previous: LiveActivitySpec? = null,
+    /** Wall clock now, for `when` countdowns (A3.3). */
+    val nowMs: Long = System.currentTimeMillis(),
 )
 
 /** A3.1: what an adapter decided for one posted notification. */
@@ -57,7 +59,7 @@ object AdapterRegistry {
      * Ordered: the first adapter that accepts and returns an outcome wins. A3.2–A3.6 and A8.1 add
      * theirs ahead of [LegacyAdapter], which encodes today's rules and is always last.
      */
-    val chain: List<NotificationAdapter> = listOf(LegacyAdapter)
+    val chain: List<NotificationAdapter> = listOf(CallStyleAdapter, NavigationAdapter, LiveUpdateAdapter, LegacyAdapter)
 
     /** Null only when every adapter failed; a failing adapter writes a breadcrumb and the next one runs. */
     fun adapt(n: NotificationSnapshot, ctx: AdapterContext, chain: List<NotificationAdapter> = this.chain): AdapterOutcome? =

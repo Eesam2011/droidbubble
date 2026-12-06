@@ -15,6 +15,9 @@ import com.droidbubble.app.util.CrashLog
  */
 object SnapshotReader {
 
+    @Suppress("DEPRECATION")
+    private fun hasCustomContentView(n: Notification): Boolean = n.contentView != null || n.bigContentView != null
+
     private const val EXTRA_SHORT_CRITICAL_TEXT = "android.shortCriticalText"
     private const val EXTRA_PROGRESS_SEGMENTS = "android.progressSegments"
 
@@ -105,6 +108,12 @@ object SnapshotReader {
             publicText = field("publicText", null) { n.publicVersion?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString() },
             channelLockscreenVisibility = channelLockscreenVisibility,
             lockscreenOverride = lockscreenOverride,
+            callIsVideo = field("callIsVideo", false) { extras.getBoolean("android.callIsVideo", false) },
+            verificationText = text("android.verificationText"),
+            showWhen = field("showWhen", false) { extras.getBoolean(Notification.EXTRA_SHOW_WHEN, false) },
+            isColorized = field("colorized", false) { extras.getBoolean(Notification.EXTRA_COLORIZED, false) },
+            hasCustomView = field("customView", false) { hasCustomContentView(n) },
+            journey = if (template?.contains("ProgressStyle") == true) ProgressJourneyParser.parse(extras) else null,
         )
     }
 }

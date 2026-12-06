@@ -216,7 +216,14 @@ fun trackingChipText(n: NotificationInfo): String? =
     n.shortCriticalText?.takeIf { it.isNotBlank() }
         ?: ETA_REGEX.find(com.droidbubble.app.island.activity.text.Digits.normalizeDigits(n.title))?.let { "${it.groupValues[1]} min" }
         ?: ETA_REGEX.find(com.droidbubble.app.island.activity.text.Digits.normalizeDigits(n.text))?.let { "${it.groupValues[1]} min" }
+        ?: n.chipMinutes?.takeIf { IslandFlags.liveUpdateMinutes }?.let(::formatMinutes)
         ?: n.progressFraction.takeIf { n.maxProgress > 0 && n.progress >= 0 }?.let { "${(it * 100).toInt()}%" }
+
+/** A3.3: "5 min" in the phone's language (ICU MeasureFormat), never a hard-coded unit. */
+internal fun formatMinutes(minutes: Int): String? = runCatching {
+    android.icu.text.MeasureFormat.getInstance(java.util.Locale.getDefault(), android.icu.text.MeasureFormat.FormatWidth.SHORT)
+        .format(android.icu.util.Measure(minutes, android.icu.util.MeasureUnit.MINUTE))
+}.getOrNull()
 
 /** Whether a ringing alert is an expired timer (vs an alarm). */
 fun isTimerAlert(n: NotificationInfo): Boolean {
@@ -783,7 +790,10 @@ fun LiveCallView(notification: NotificationInfo, onCollapse: () -> Unit, scale: 
                     fontWeight = FontWeight.Medium
                 )
             } else {
-                LiveEyebrow(notification.appName.ifBlank { "Phone" }, IslandTokens.TextSecondary, layout)
+                val eyebrow = if (IslandFlags.callControls) {
+                    notification.callVerificationText ?: if (notification.callScreening) "Screening" else null
+                } else null
+                LiveEyebrow(eyebrow ?: notification.appName.ifBlank { "Phone" }, IslandTokens.TextSecondary, layout)
             }
             Text(
                 text = notification.title,
@@ -797,6 +807,27 @@ fun LiveCallView(notification: NotificationInfo, onCollapse: () -> Unit, scale: 
             )
         }
         Spacer(modifier = Modifier.width(layout.gap))
+        // A3.2: the app's own mute button (CallStyle custom action, found by role), before hang-up.
+        // Speaker waits for a speaker glyph the owner approves.
+        val muteAction = if (IslandFlags.callControls && !notification.isIncomingCall) {
+            notification.actions.firstOrNull {
+                it.role == com.droidbubble.app.island.activity.controls.ControlRole.MUTE ||
+                    it.role == com.droidbubble.app.island.activity.controls.ControlRole.UNMUTE
+            }
+        } else null
+        if (muteAction != null) {
+            LiveRoundButton(
+                icon = IslandIcons.Mic,
+                contentDescription = muteAction.title,
+                accent = IslandTokens.ControlLight,
+                size = layout.control,
+                style = LiveButtonStyle.GLASS,
+            ) {
+                sendIslandPendingIntent(context, muteAction.actionIntent)
+                IslandStateManager.onNotificationActionPressed()
+            }
+            Spacer(modifier = Modifier.width(layout.buttonGap))
+        }
         LiveRoundButton(
             icon = IslandIcons.CallEnd,
             contentDescription = if (notification.isIncomingCall) "Decline" else "Hang up",
@@ -1277,7 +1308,12 @@ fun LiveTrackingRow(notification: NotificationInfo, scale: Float, onOpen: () -> 
                         .clip(CircleShape)
                         .background(LiveActivityColors.Glass)
                 ) {
-                    Box(
+                    val journey = notification.journey
+                    if (IslandFlags.journeyBar && journey != null) {
+                        com.droidbubble.app.island.activity.JourneyBar(
+                            journey, { progress }, accent, LiveActivityColors.Glass, Modifier.fillMaxWidth().height(4.dp),
+                        )
+                    } else Box(
                         modifier = Modifier
                             .fillMaxWidth(progress.coerceIn(0f, 1f))
                             .height(4.dp)

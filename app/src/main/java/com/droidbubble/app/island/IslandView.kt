@@ -1940,6 +1940,12 @@ fun ExpandedProgressView(notification: NotificationInfo?, onCollapse: () -> Unit
                 color = IslandTokens.ControlLight,
                 trackColor = IslandTokens.ControlTrack
             )
+        } else if (IslandFlags.journeyBar && notification?.journey != null) {
+            // A3.5: the app's journey in the bar's place, same size
+            com.droidbubble.app.island.activity.JourneyBar(
+                notification.journey, { animatedProgress.value }, IslandTokens.ControlLight, IslandTokens.ControlTrack,
+                Modifier.fillMaxWidth().height(m.barHeight),
+            )
         } else {
             LinearProgressIndicator(
                 progress = { animatedProgress.value },

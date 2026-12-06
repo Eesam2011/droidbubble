@@ -26,4 +26,27 @@ object IslandFlags {
     @Volatile
     @JvmField
     var lockScreenRedaction: Boolean = false
+
+    /** A3.2: verification / screening line and the app's mute button on the call card. */
+    @Volatile
+    @JvmField
+    var callControls: Boolean = false
+
+    /** A3.3: a Live Update's `when` countdown as "5 min" when it has no chip of its own. */
+    @Volatile
+    @JvmField
+    var liveUpdateMinutes: Boolean = false
+
+    /** A3.5: the ProgressStyle journey (segments, milestones) in the tracking row and download card. */
+    @Volatile
+    @JvmField
+    var journeyBar: Boolean = false
+
+    /**
+     * A3.6: navigation shows as a live tracking row (turn arrow, instruction, ETA, distance chip)
+     * instead of an indeterminate download card.
+     */
+    @Volatile
+    @JvmField
+    var navigationRow: Boolean = false
 }
