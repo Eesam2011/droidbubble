@@ -273,6 +273,38 @@ class CheckpointScreens(private val case: Case) {
             }
         }
 
+        /** Phase 7 UI the owner approved: "+N", the new demos (-Pcheckpoint=CP74). */
+        private fun phase7(): List<Case> {
+            val p = setOf(74)
+            val music = { IslandStateManager.updateMedia(IslandFixtures.song) }
+            val timer = { IslandStateManager.updateNotification(IslandFixtures.timer) }
+            val download = { IslandStateManager.updateProgress(IslandFixtures.progress(42)) }
+            fun demo(d: LiveActivityTester.Demo) = LiveActivityTester.demoNotification(d, IslandClock.wallMs())
+            return listOf(
+                Case("p74_overflow_plus1", p) { music(); timer(); download() },
+                Case("p74_overflow_plus2", p) { music(); timer(); download(); IslandStateManager.updateFlashlightState(true, level = 3) },
+                Case("p74_overflow_plus2_rotated", p) {
+                    music(); timer(); download(); IslandStateManager.updateFlashlightState(true, level = 3)
+                    IslandStateManager.rotateSecondary()
+                },
+                Case("p74_video_call", p) { IslandStateManager.updateNotification(demo(LiveActivityTester.Demo.VIDEO_CALL)) },
+                Case("p74_navigation_compact", p) { IslandStateManager.updateNotification(demo(LiveActivityTester.Demo.NAVIGATION)) },
+                Case("p74_navigation_expanded", p) {
+                    IslandStateManager.updateNotification(demo(LiveActivityTester.Demo.NAVIGATION))
+                    IslandStateManager.expand(null)
+                },
+                Case("p74_journey_expanded", p) {
+                    IslandStateManager.updateNotification(demo(LiveActivityTester.Demo.JOURNEY))
+                    IslandStateManager.expand(null)
+                },
+                Case("p74_pinned_compact", p) { IslandStateManager.updateNotification(demo(LiveActivityTester.Demo.PINNED)) },
+                Case("p74_pinned_expanded", p) {
+                    IslandStateManager.updateNotification(demo(LiveActivityTester.Demo.PINNED))
+                    IslandStateManager.expand(null)
+                },
+            )
+        }
+
         /** CP1 judges the card corners at expandedScale 0.8, 1.1 (the default) and 1.3. */
         private fun scaled(): List<Case> = listOf(0.8f, 1.3f).flatMap { s ->
             val tag = "s" + String.format(Locale.US, "%.1f", s).replace('.', '_')
@@ -367,7 +399,7 @@ class CheckpointScreens(private val case: Case) {
         val all: List<Case> by lazy {
             val both = listOf(1f, 1.3f)
             atFontScales(compact() + expanded() + backdrops() + overtime(), both) +
-                atFontScales(scaled() + keylines() + highContrast() + tiers(), listOf(1f))
+                atFontScales(scaled() + keylines() + highContrast() + tiers() + phase7(), listOf(1f))
         }
 
         @JvmStatic
