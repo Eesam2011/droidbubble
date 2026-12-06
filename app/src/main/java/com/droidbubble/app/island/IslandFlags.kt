@@ -76,5 +76,5 @@ object IslandFlags {
      */
     @Volatile
     @JvmField
-    var waveformWithoutMic: Boolean = true
+    var waveformWithoutMic: Boolean = false
 }

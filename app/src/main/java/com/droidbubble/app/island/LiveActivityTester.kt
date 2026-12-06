@@ -191,10 +191,41 @@ object LiveActivityTester {
 
     private fun remove(key: String) = IslandStateManager.removeNotification(key)
 
+    private var overflowDemoOn = false
+
+    /**
+     * A2.4: four activities of different kinds at once (music, a timer, a download, the torch), so
+     * the island shows the pill, the bubble and "+2". Tap "+2" to bring the next one into the bubble.
+     */
+    fun showOverflow() {
+        clear()
+        overflowDemoOn = true
+        val now = System.currentTimeMillis()
+        IslandStateManager.updateMedia(
+            com.droidbubble.app.model.MediaInfo(
+                packageName = "com.spotify.music",
+                title = "Test song",
+                artist = "Droidbubble",
+                albumArt = null,
+                isPlaying = true,
+                durationMs = 200_000L,
+                positionMs = 10_000L,
+            )
+        )
+        post(demoNotification(Demo.TIMER, now))
+        IslandStateManager.updateProgress(demoNotification(Demo.DOWNLOAD, now).copy(progress = 42))
+        iconDemoTorch = true
+        IslandStateManager.updateFlashlightState(true, level = 3, maxLevel = 4)
+    }
+
     /** Removes every test activity from the island (A2.6: "Clear all", stacked ones included). */
     fun clear() {
         tickJob?.cancel()
         tickJob = null
+        if (overflowDemoOn) {
+            overflowDemoOn = false
+            IslandStateManager.updateMedia(null)
+        }
         demoJobs.values.forEach { it.cancel() }
         demoJobs.clear()
         Demo.entries.forEach { remove(key(it)) }

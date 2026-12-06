@@ -145,7 +145,8 @@ enum class MainScreenPage {
     MAIN,
     DIMENSIONS,
     APPEARANCE,
-    ACCESSIBILITY
+    ACCESSIBILITY,
+    TEST_LAB
 }
 
 
@@ -215,6 +216,7 @@ fun MainScreen(
     var showDimensionsPage by remember { mutableStateOf(false) }
     var showAppearancePage by remember { mutableStateOf(false) }
     var showAccessibilityPage by remember { mutableStateOf(false) }
+    var showTestLabPage by remember { mutableStateOf(false) }
     var showFeedbackSheet by remember { mutableStateOf(false) }
     var feedbackType by remember { mutableStateOf(FeedbackType.BUG) }
     var feedbackTitle by remember { mutableStateOf("") }
@@ -308,6 +310,7 @@ fun MainScreen(
         showDimensionsPage -> MainScreenPage.DIMENSIONS
         showAppearancePage -> MainScreenPage.APPEARANCE
         showAccessibilityPage -> MainScreenPage.ACCESSIBILITY
+        showTestLabPage -> MainScreenPage.TEST_LAB
         else -> MainScreenPage.MAIN
     }
 
@@ -362,6 +365,14 @@ fun MainScreen(
                     settings = settings,
                     onUpdateSettings = { viewModel.updateSettings(it) },
                     onBack = { showAccessibilityPage = false },
+                    modifier = modifier
+                )
+            }
+            MainScreenPage.TEST_LAB -> {
+                TestLabPage(
+                    islandRunning = settings.isEnabled && pendingPermissions.none { it.id == PermissionHelper.OVERLAY_ID },
+                    settings = settings,
+                    onBack = { showTestLabPage = false },
                     modifier = modifier
                 )
             }
@@ -991,7 +1002,25 @@ fun MainScreen(
                 )
             }
             item {
-                LiveActivityTestPanel(islandRunning = settings.isEnabled && pendingPermissions.none { it.id == PermissionHelper.OVERLAY_ID }, settings = settings)
+                SettingsCardItem(position = GroupPosition.SINGLE) {
+                    ListItem(
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.clickable { showTestLabPage = true },
+                        headlineContent = { Text("Test Lab", fontWeight = FontWeight.SemiBold) },
+                        supportingContent = { Text("Every test on one page: calls, timers, navigation, \"+N\" and more.") },
+                        leadingContent = {
+                            Icon(AppIcons.Science, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        },
+                        trailingContent = {
+                            Icon(
+                                AppIcons.ArrowForwardIos,
+                                contentDescription = "Open Test Lab",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    )
+                }
             }
             // F5.4: the envelope window trial (decision D7), in debug builds only
             if (com.droidbubble.app.BuildConfig.DEBUG) {
