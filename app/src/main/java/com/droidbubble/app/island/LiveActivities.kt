@@ -228,7 +228,8 @@ internal fun formatMinutes(minutes: Int): String? = runCatching {
 /** Whether a ringing alert is an expired timer (vs an alarm). */
 fun isTimerAlert(n: NotificationInfo): Boolean {
     val words = "${n.title} ${n.text}".lowercase()
-    return "timer" in words || "time's up" in words || "time’s up" in words || "time is up" in words
+    return "timer" in words || "time's up" in words || "time’s up" in words || "time is up" in words ||
+        com.droidbubble.app.island.activity.controls.LocaleTables.has(com.droidbubble.app.island.activity.controls.LocaleTables.StateWord.TIMES_UP, words) || com.droidbubble.app.island.activity.controls.LocaleTables.has(com.droidbubble.app.island.activity.controls.LocaleTables.StateWord.TIMER, words)
 }
 
 /** A1.1: counts classifier runs, so a test (or a debugger) can check it runs once per post. */
@@ -240,8 +241,10 @@ object LiveActivityKindStats {
 data class AlertControls(val stop: NotificationAction?, val extra: NotificationAction?)
 
 fun alertControls(n: NotificationInfo): AlertControls {
-    val extra = n.actions.firstOrNull { ALERT_EXTRA_REGEX.containsMatchIn(it.title) }
-    val stop = n.actions.firstOrNull { it !== extra && ALERT_STOP_REGEX.containsMatchIn(it.title) }
+    val extra = n.actions.firstOrNull { roleOf(it, n) in ALERT_EXTRA_ROLES }
+        ?: n.actions.firstOrNull { ALERT_EXTRA_REGEX.containsMatchIn(it.title) }
+    val stop = n.actions.firstOrNull { it !== extra && roleOf(it, n) in ALERT_STOP_ROLES }
+        ?: n.actions.firstOrNull { it !== extra && ALERT_STOP_REGEX.containsMatchIn(it.title) }
         ?: n.actions.firstOrNull { it !== extra }
     return AlertControls(stop, extra)
 }
@@ -267,10 +270,12 @@ fun liveActivityKind(n: NotificationInfo?): LiveActivityKind {
     val isLive = n.liveTimerBaseMs > 0L || (n.isOngoing && (hasStaticTime || isRecorderApp || isClockApp))
     if (isLive) {
         val timed = when {
-            !n.liveTimerCountDown && (isRecorderApp || "recording" in words || "recorder" in words) -> LiveActivityKind.RECORDING
+            !n.liveTimerCountDown && (isRecorderApp || "recording" in words || "recorder" in words ||
+            com.droidbubble.app.island.activity.controls.LocaleTables.has(com.droidbubble.app.island.activity.controls.LocaleTables.StateWord.RECORDING, words)) -> LiveActivityKind.RECORDING
             n.liveTimerCountDown -> LiveActivityKind.TIMER
-            "stopwatch" in words -> LiveActivityKind.STOPWATCH
-            "timer" in words || "time's up" in words -> LiveActivityKind.TIMER
+            "stopwatch" in words || n.category == "stopwatch" -> LiveActivityKind.STOPWATCH
+            "timer" in words || "time's up" in words || com.droidbubble.app.island.activity.controls.LocaleTables.has(com.droidbubble.app.island.activity.controls.LocaleTables.StateWord.TIMER, words) ||
+            com.droidbubble.app.island.activity.controls.LocaleTables.has(com.droidbubble.app.island.activity.controls.LocaleTables.StateWord.TIMES_UP, words) -> LiveActivityKind.TIMER
             isClockApp && ("alarm" in words || "snooz" in words) -> LiveActivityKind.ALARM
             isClockApp -> LiveActivityKind.STOPWATCH
             else -> null
@@ -327,12 +332,27 @@ data class LiveActivityControls(
 )
 
 fun liveActivityControls(n: NotificationInfo): LiveActivityControls {
-    val pauseResume = n.actions.firstOrNull { PAUSE_RESUME_REGEX.containsMatchIn(it.title) }
-    val stop = n.actions.firstOrNull { it !== pauseResume && STOP_REGEX.containsMatchIn(it.title) }
-    val isPaused = (pauseResume != null && RESUME_REGEX.containsMatchIn(pauseResume.title)) ||
-        n.title.contains("paused", ignoreCase = true) || n.text.contains("paused", ignoreCase = true)
+    val pauseResume = n.actions.firstOrNull { roleOf(it, n) in PAUSE_RESUME_ROLES }
+        ?: n.actions.firstOrNull { PAUSE_RESUME_REGEX.containsMatchIn(it.title) }
+    val stop = n.actions.firstOrNull { it !== pauseResume && roleOf(it, n) in STOP_ROLES }
+        ?: n.actions.firstOrNull { it !== pauseResume && STOP_REGEX.containsMatchIn(it.title) }
+    val isPaused = (pauseResume != null && (roleOf(pauseResume, n) == com.droidbubble.app.island.activity.controls.ControlRole.RESUME || RESUME_REGEX.containsMatchIn(pauseResume.title))) ||
+        n.title.contains("paused", ignoreCase = true) || n.text.contains("paused", ignoreCase = true) ||
+        com.droidbubble.app.island.activity.controls.LocaleTables.has(com.droidbubble.app.island.activity.controls.LocaleTables.StateWord.PAUSED, n.title) || com.droidbubble.app.island.activity.controls.LocaleTables.has(com.droidbubble.app.island.activity.controls.LocaleTables.StateWord.PAUSED, n.text)
     return LiveActivityControls(pauseResume, isPaused, stop)
 }
+
+/**
+ * A4.3: a button's role: what the listener resolved (CallStyle intents, semantic action, icon
+ * name, the locale tables), else the locale tables on its title (the Test lab's buttons).
+ */
+internal fun roleOf(a: NotificationAction, n: NotificationInfo): com.droidbubble.app.island.activity.controls.ControlRole =
+    a.role.takeIf { it != com.droidbubble.app.island.activity.controls.ControlRole.UNKNOWN } ?: com.droidbubble.app.island.activity.controls.LocaleTables.match(a.title, n.isCall) ?: com.droidbubble.app.island.activity.controls.ControlRole.UNKNOWN
+
+private val PAUSE_RESUME_ROLES = setOf(com.droidbubble.app.island.activity.controls.ControlRole.PAUSE, com.droidbubble.app.island.activity.controls.ControlRole.RESUME)
+private val STOP_ROLES = setOf(com.droidbubble.app.island.activity.controls.ControlRole.STOP, com.droidbubble.app.island.activity.controls.ControlRole.CANCEL, com.droidbubble.app.island.activity.controls.ControlRole.HANG_UP, com.droidbubble.app.island.activity.controls.ControlRole.DISMISS)
+private val ALERT_EXTRA_ROLES = setOf(com.droidbubble.app.island.activity.controls.ControlRole.SNOOZE, com.droidbubble.app.island.activity.controls.ControlRole.ADD_TIME)
+private val ALERT_STOP_ROLES = setOf(com.droidbubble.app.island.activity.controls.ControlRole.STOP, com.droidbubble.app.island.activity.controls.ControlRole.DISMISS, com.droidbubble.app.island.activity.controls.ControlRole.CANCEL)
 
 object LiveActivityColors {
     // V5.1: the members alias the colour roles; the API is unchanged

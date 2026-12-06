@@ -180,10 +180,10 @@ class LegacySpecMapperTest {
     private val fixtures = mapOf(
         "call/gphone_incoming_en" to (ActivityKind.CALL_RINGING to Tier.T0_INTERRUPT),
         "call/gphone_screening_en" to (ActivityKind.CALL_ONGOING to Tier.T1_LIVE),
-        // A4: not yet understood as ringing (Arabic, Spanish, Turkish); A3.2 / A4.3 flip these
-        "call/whatsapp_incoming_ar" to (ActivityKind.CALL_ONGOING to Tier.T1_LIVE),
-        "call/whatsapp_video_es" to (ActivityKind.CALL_ONGOING to Tier.T1_LIVE),
-        "call/samsung_incoming_tr" to (ActivityKind.CALL_ONGOING to Tier.T1_LIVE),
+        // A4.3: ringing in Arabic, Spanish and Turkish too (Answer found by its role)
+        "call/whatsapp_incoming_ar" to (ActivityKind.CALL_RINGING to Tier.T0_INTERRUPT),
+        "call/whatsapp_video_es" to (ActivityKind.CALL_RINGING to Tier.T0_INTERRUPT),
+        "call/samsung_incoming_tr" to (ActivityKind.CALL_RINGING to Tier.T0_INTERRUPT),
         "clock/gclock_alarm_ringing_es" to (ActivityKind.ALERT to Tier.T0_INTERRUPT),
         "clock/gclock_timesup_fr" to (ActivityKind.ALERT to Tier.T0_INTERRUPT),
         "clock/gclock_stopwatch_en" to (ActivityKind.STOPWATCH to Tier.T1_LIVE),

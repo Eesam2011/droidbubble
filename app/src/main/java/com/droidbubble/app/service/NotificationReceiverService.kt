@@ -1065,7 +1065,10 @@ class NotificationReceiverService : NotificationListenerService() {
                 text.contains("screen record") ||
                 text.contains("recording screen") ||
                 text.contains("screen recording") ||
-                subText.contains("recording screen")
+                subText.contains("recording screen") ||
+                com.droidbubble.app.island.activity.controls.LocaleTables.has(
+                    com.droidbubble.app.island.activity.controls.LocaleTables.StateWord.SCREEN_RECORDING, "$title $text $subText",
+                )
 
         val isRecordingPkg = pkg.contains("screenrecorder") ||
                 pkg.contains("screen_recorder") ||
@@ -1099,7 +1102,16 @@ class NotificationReceiverService : NotificationListenerService() {
         val actions = notification.actions
         actions?.forEach { action ->
             val aTitle = (action.title?.toString() ?: "").lowercase()
-            if (aTitle.hasWord("stop", "end", "finish")) {
+            val role = com.droidbubble.app.island.activity.controls.LocaleTables.match(aTitle)
+            if (role == com.droidbubble.app.island.activity.controls.ControlRole.STOP ||
+                role == com.droidbubble.app.island.activity.controls.ControlRole.CANCEL
+            ) {
+                activeStopAction = action
+            } else if (role == com.droidbubble.app.island.activity.controls.ControlRole.PAUSE) {
+                activePauseAction = action
+            } else if (role == com.droidbubble.app.island.activity.controls.ControlRole.RESUME) {
+                activeResumeAction = action
+            } else if (aTitle.hasWord("stop", "end", "finish")) {
                 activeStopAction = action
             } else if (aTitle.contains("pause")) {
                 activePauseAction = action

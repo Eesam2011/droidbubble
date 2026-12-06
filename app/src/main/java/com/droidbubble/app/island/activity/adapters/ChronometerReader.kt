@@ -1,5 +1,7 @@
 package com.droidbubble.app.island.activity.adapters
 
+import com.droidbubble.app.island.activity.controls.ControlRole
+import com.droidbubble.app.island.activity.controls.LocaleTables
 import com.droidbubble.app.model.parseTimerTextMillis
 
 /**
@@ -56,9 +58,11 @@ object ChronometerReader {
         val baseWall = wallNow + (chronoBaseElapsed - elapsedNow)
         val timeText = chronoText?.replace("−", "")?.replace("-", "")?.trim()?.takeIf { it.isNotEmpty() }
         val titles = actionTitles.map { it.lowercase() }
-        val offersPause = titles.any { "pause" in it || "stop" in it && "stopwatch" !in it }
-        val offersResume = titles.any { "resume" in it || "start" in it || "continue" in it }
-        val saysPaused = labels.any { it.contains("paused", ignoreCase = true) }
+        val roles = actionTitles.map { LocaleTables.match(it) }
+        val offersPause = titles.any { "pause" in it || "stop" in it && "stopwatch" !in it } ||
+            roles.any { it == ControlRole.PAUSE || it == ControlRole.STOP }
+        val offersResume = titles.any { "resume" in it || "start" in it || "continue" in it } || roles.any { it == ControlRole.RESUME }
+        val saysPaused = labels.any { it.contains("paused", ignoreCase = true) || LocaleTables.has(LocaleTables.StateWord.PAUSED, it) }
         val running = !saysPaused && (offersPause || !offersResume)
         val label = labels.firstOrNull { parseTimerTextMillis(it) == null }
             ?: if (isCountDown) "Timer" else "Stopwatch"
@@ -82,7 +86,8 @@ object ChronometerReader {
 
     fun read(i: Inputs): Reading {
         val timerTitleMs = parseTimerTextMillis(i.title)
-        val paused = i.text?.contains("pause", ignoreCase = true) == true
+        val paused = i.text?.contains("pause", ignoreCase = true) == true ||
+            LocaleTables.has(LocaleTables.StateWord.PAUSED, i.text)
         val chronometer = i.showsChronometer && i.whenMs > 0L
         val custom = i.customTimer
         val raw = when {

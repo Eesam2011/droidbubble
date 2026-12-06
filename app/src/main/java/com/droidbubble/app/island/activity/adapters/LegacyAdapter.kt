@@ -48,7 +48,10 @@ object LegacyAdapter : NotificationAdapter {
         // Ringing alarm or expired timer: the clock app posts it as an alarm with a full-screen intent
         val isAlert = isClockPackage(packageName) && (
             (n.category == Notification.CATEGORY_ALARM && n.hasFullScreenIntent) ||
-                "time's up" in rawWords || "time’s up" in rawWords || "time is up" in rawWords
+                "time's up" in rawWords || "time’s up" in rawWords || "time is up" in rawWords ||
+                com.droidbubble.app.island.activity.controls.LocaleTables.has(
+                    com.droidbubble.app.island.activity.controls.LocaleTables.StateWord.TIMES_UP, rawWords,
+                )
             )
         // Android 14 foreground-service notifications can lack FLAG_ONGOING_EVENT, so check both.
         val isForegroundServiceNotif = (n.flags and Notification.FLAG_FOREGROUND_SERVICE) != 0
@@ -101,9 +104,16 @@ object LegacyAdapter : NotificationAdapter {
         // Answer / decline: CallStyle extras first, then the notification's own buttons
         fun actionIntent(vararg words: String): PendingIntent? =
             n.actions.firstOrNull { it.title.hasWord(*words) }?.intent
-        val answerIntent = if (isCall) n.answerIntent ?: actionIntent("answer", "accept") else null
+        val callRoles = if (isCall) ResolveContext(isCall = true, answer = n.answerIntent, decline = n.declineIntent, hangUp = n.hangUpIntent) else null
+        fun roleIntent(vararg roles: com.droidbubble.app.island.activity.controls.ControlRole): PendingIntent? =
+            callRoles?.let { rc -> n.actions.firstOrNull { ControlResolver.resolve(it, rc) in roles }?.intent }
+        val answerIntent = if (isCall) {
+            n.answerIntent ?: roleIntent(com.droidbubble.app.island.activity.controls.ControlRole.ANSWER) ?: actionIntent("answer", "accept")
+        } else null
         val declineIntent = if (isCall) {
-            n.declineIntent ?: n.hangUpIntent ?: actionIntent("decline", "reject", "hang up", "end")
+            n.declineIntent ?: n.hangUpIntent
+                ?: roleIntent(com.droidbubble.app.island.activity.controls.ControlRole.DECLINE, com.droidbubble.app.island.activity.controls.ControlRole.HANG_UP)
+                ?: actionIntent("decline", "reject", "hang up", "end")
         } else null
         val isIncomingCall = isCall && (callType == 1 || (callType == 0 && answerIntent != null))
         val callerNumber = details.callPersonUri?.takeIf { it.startsWith("tel:") }?.removePrefix("tel:")

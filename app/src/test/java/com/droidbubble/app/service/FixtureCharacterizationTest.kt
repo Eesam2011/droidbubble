@@ -43,19 +43,9 @@ class FixtureCharacterizationTest {
     )
 
     /** Rows that encode a known bug, with the task that fixes it. That task flips the row. */
-    private val knownIssues = buildMap {
-        // A4: non-English call buttons and screen-recording texts aren't understood
-        put("call/whatsapp_incoming_ar|messages_on", "A4")
-        put("call/whatsapp_video_es|messages_on", "A4")
-        put("call/samsung_incoming_tr|messages_on", "A4")
-        // Since B3.1 the defaults column shows calls and live activities too, so the same bugs show there
-        put("call/whatsapp_incoming_ar|defaults", "A4")
-        put("call/whatsapp_video_es|defaults", "A4")
-        put("call/samsung_incoming_tr|defaults", "A4")
-        put("screenrec/samsung_es|messages_on", "A4")
-        put("screenrec/samsung_es|defaults", "A4")
-        put("screenrec/xiaomi_id|messages_on", "A4")
-        put("screenrec/xiaomi_id|defaults", "A4")
+    private val knownIssues = buildMap<String, String> {
+        // A4 (2026-12-06): the non-English call buttons and screen-recording texts are understood
+        // now; those rows were updated by hand (no test run allowed then) and need a run to confirm
     }
 
     @Before
