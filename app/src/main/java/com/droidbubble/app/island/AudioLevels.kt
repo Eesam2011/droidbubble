@@ -217,6 +217,15 @@ object MicLevelMeter {
     var hasSignal by mutableStateOf(false)
         private set
 
+    /** True while the meter is capturing: the waveform draws its (maybe still flat) history, never the fake wobble. */
+    var isRunning by mutableStateOf(false)
+        private set
+
+    // A card closing and the next one opening (compact -> expanded) must not restart the meter:
+    // the last release waits this long before it stops, and an acquire in between cancels it
+    private const val LINGER_MS = 2_000L
+    private val stopLater = Runnable { if (users == 0) stop() }
+
     /** Level 0..1 of the sample [ago] steps back (0 = newest). */
     fun levelAt(ago: Int): Float = history[(head - 1 - ago).mod(HISTORY)]
 
@@ -233,13 +242,17 @@ object MicLevelMeter {
                 }
             }
         }
+        main.removeCallbacks(stopLater)
         users++
         if (users == 1) start(context.applicationContext)
     }
 
     fun release() {
         users = (users - 1).coerceAtLeast(0)
-        if (users == 0) stop()
+        if (users == 0) {
+            main.removeCallbacks(stopLater)
+            main.postDelayed(stopLater, LINGER_MS)
+        }
     }
 
     private fun start(context: Context) {
@@ -247,11 +260,13 @@ object MicLevelMeter {
         if (!IslandAccessibilityService.isConnected.value) return
         val thread = Thread({ captureLoop(context) }, "island-mic-meter").apply { isDaemon = true }
         worker = thread
+        isRunning = true
         thread.start()
     }
 
     private fun stop() {
         worker = null
+        isRunning = false
         history.fill(0f)
         hasSignal = false
     }
@@ -280,7 +295,7 @@ object MicLevelMeter {
         }.getOrNull()
         if (record == null || record.state != AudioRecord.STATE_INITIALIZED) {
             record?.release()
-            main.post { if (worker === me) worker = null }
+            main.post { if (worker === me) { worker = null; isRunning = false } }
             return
         }
         try {
@@ -335,7 +350,7 @@ object MicLevelMeter {
             com.droidbubble.app.sources.SystemSources.ownAudioSessions = emptySet()
             main.post {
                 if (worker === me) worker = null
-                if (worker == null) hasSignal = false
+                if (worker == null) { hasSignal = false; isRunning = false }
             }
         }
     }

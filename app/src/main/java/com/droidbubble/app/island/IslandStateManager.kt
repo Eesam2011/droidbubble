@@ -120,6 +120,16 @@ object IslandStateManager {
         _secondaryRotation.value = _secondaryRotation.value + 1
     }
 
+    // A2.4: the open island shows the activities waiting behind the bubble
+    private val _overflowExpanded = MutableStateFlow(false)
+    val overflowExpanded: StateFlow<Boolean> = _overflowExpanded.asStateFlow()
+
+    /** A2.4: "+N" was tapped: open the island on the waiting activities' cards. */
+    fun expandOverflow() {
+        expand(null)
+        _overflowExpanded.value = true
+    }
+
     private val _userMinimized = MutableStateFlow(false)
     val userMinimized: StateFlow<Boolean> = _userMinimized.asStateFlow()
 
@@ -481,6 +491,7 @@ object IslandStateManager {
         isDeviceLocked = _isDeviceLocked.value,
         flashlightSolo = flashlightSolo,
         secondaryRotation = _secondaryRotation.value,
+        overflowExpanded = _overflowExpanded.value,
     )
 
     val isProgressActive: Boolean
@@ -823,6 +834,13 @@ object IslandStateManager {
             restoreIsland()
             expand(IslandPriority.POP_NOTIFICATION)
         }
+        // Answered (the ringing card's key, now an ongoing call): the open call card folds back to
+        // the pill, which shows the green timer and wave
+        if (notification != null && !isNewNotification && previous?.isIncomingCall == true && notification.isCall &&
+            !notification.isIncomingCall && _isExpanded.value
+        ) {
+            collapse()
+        }
         // Ringing alarm / expired timer: open the full island with its Stop / Snooze buttons
         if (notification != null && notification.isAlert && (isNewNotification || previous?.isAlert != true)) {
             _iconSignals.update { it.copy(alertStart = it.alertStart + 1) }
@@ -1008,6 +1026,7 @@ object IslandStateManager {
             autoDismissNotificationJob?.cancel()
         }
         _expandedPriority.value = priority
+        _overflowExpanded.value = false
         _collapseSettled.value = false
         _isExpanded.value = true
         _flashlightSolo.value = priority == IslandPriority.FLASHLIGHT
@@ -1019,6 +1038,7 @@ object IslandStateManager {
         _isPeeking.value = false
         _isExpanded.value = false
         _expandedPriority.value = null
+        _overflowExpanded.value = false
         _isKeyboardFocused.value = false
         // D2.2: a message that peeked and receded leaves on the usual auto-dismiss timer
         if (receded) activeNotification.value?.let { scheduleAutoDismiss(it) }
@@ -1028,6 +1048,7 @@ object IslandStateManager {
     @androidx.annotation.VisibleForTesting
     fun resetForTest() {
         _secondaryRotation.value = 0
+        _overflowExpanded.value = false
         listOf(popInJob, chargingJob, unlockJob, bluetoothJob, ringerJob, autoDismissNotificationJob, torchConfirmJob)
             .forEach { it?.cancel() }
         _activeCharging.value = null

@@ -132,6 +132,18 @@ class ActivityStoreTest {
     }
 
     @Test
+    fun answeringACall_replacesTheRingingCard() {
+        IslandStateManager.updateNotification(com.droidbubble.app.island.harness.IslandFixtures.incomingCall)
+        IslandStateManager.updateNotification(com.droidbubble.app.island.harness.IslandFixtures.answeredCall)
+        assertEquals(listOf("n:call"), ids)
+        val shown = IslandStateManager.activeNotification.value
+        assertEquals(false, shown?.isIncomingCall)
+        assertEquals(true, (shown?.liveTimerBaseMs ?: 0L) > 0L)
+        // The ringing card opened the island; answering folds it back to the pill
+        assertEquals(false, IslandStateManager.isExpanded.value)
+    }
+
+    @Test
     fun shadow_removalRemovesTheEntry() {
         IslandStateManager.updateNotification(timer)
         IslandStateManager.updateNotification(message())

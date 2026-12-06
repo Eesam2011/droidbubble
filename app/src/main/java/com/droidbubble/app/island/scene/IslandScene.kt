@@ -35,6 +35,8 @@ data class IslandInputs(
     val flashlightSolo: Boolean = false,
     /** A2.4: how many times the "+N" counter was tapped (which waiting activity is in the bubble). */
     val secondaryRotation: Int = 0,
+    /** A2.4: "+N" was tapped: the open island shows the waiting activities' cards. */
+    val overflowExpanded: Boolean = false,
 )
 
 @Immutable

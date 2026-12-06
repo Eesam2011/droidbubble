@@ -2371,43 +2371,22 @@ fun AppearancePage(
                         )
                     }
 
-                    // A6.2: what shows over games, the camera and fullscreen video
-                    SettingsCardItem(position = GroupPosition.BOTTOM, isActive = settings.fullscreenPolicy != IslandSettings.FULLSCREEN_ALWAYS) {
-                        Column {
-                            ListItem(
-                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                headlineContent = { Text("In Fullscreen", fontWeight = FontWeight.SemiBold) },
-                                supportingContent = {
-                                    Text(
-                                        when (settings.fullscreenPolicy) {
-                                            IslandSettings.FULLSCREEN_CALLS_ALARMS -> "Only calls and alarms over games, the camera and videos."
-                                            IslandSettings.FULLSCREEN_HIDE -> "Nothing over games, the camera and videos."
-                                            else -> "Everything shows, as usual."
-                                        }
-                                    )
-                                },
-                                leadingContent = {
-                                    Icon(AppIcons.FitScreen, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            )
-                            val policies = listOf(
-                                IslandSettings.FULLSCREEN_ALWAYS to "Everything",
-                                IslandSettings.FULLSCREEN_CALLS_ALARMS to "Calls & alarms",
-                                IslandSettings.FULLSCREEN_HIDE to "Nothing",
-                            )
-                            SingleChoiceSegmentedButtonRow(
-                                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-                            ) {
-                                policies.forEachIndexed { i, (value, label) ->
-                                    SegmentedButton(
-                                        selected = settings.fullscreenPolicy == value,
-                                        onClick = { onUpdateSettings { it.copy(fullscreenPolicy = value) } },
-                                        shape = SegmentedButtonDefaults.itemShape(i, policies.size),
-                                        label = { Text(label, maxLines = 1) }
-                                    )
-                                }
+                    // Mute mode: calls and alarms only
+                    SettingsCardItem(position = GroupPosition.BOTTOM, isActive = settings.muteMode) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Mute Mode", fontWeight = FontWeight.SemiBold) },
+                            supportingContent = { Text("The island shows calls and alarms only. Music, timers, messages and everything else stay hidden.") },
+                            leadingContent = {
+                                Icon(AppIcons.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            },
+                            trailingContent = {
+                                Switch(
+                                    checked = settings.muteMode,
+                                    onCheckedChange = { on -> onUpdateSettings { it.copy(muteMode = on) } }
+                                )
                             }
-                        }
+                        )
                     }
                 }
             }

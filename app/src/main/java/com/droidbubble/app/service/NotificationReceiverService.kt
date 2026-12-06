@@ -1284,12 +1284,13 @@ class NotificationReceiverService : NotificationListenerService() {
             return
         }
 
-        // 1B. Detect active ongoing phone call notifications
+        // 1B. Detect active ongoing phone call notifications. The call state keeps the hang-up and
+        // mute hooks; the notification itself goes on to the card path below, so the answered
+        // call replaces the ringing card (same key) with the green timer, wave, hang up and speaker
         if (isOngoingCallNotification(sbn, notification)) {
             if (currentSettings.showCalls) {
                 handleOngoingCallNotification(sbn)
             }
-            return
         } else if (systemCallKey == sbn.key) {
             // Call notification transitioned out of ongoing state
             systemCallKey = null

@@ -50,6 +50,19 @@ object IslandFixtures {
             isOngoing = true
         )
 
+    /** The same call once answered: same key, CallStyle ongoing, a running timer, hang up / speaker / mute. */
+    val answeredCall: NotificationInfo
+        get() = incomingCall.copy(
+            text = "Ongoing call",
+            isIncomingCall = false,
+            liveTimerBaseMs = IslandClock.wallMs() - 42_000L,
+            actions = listOf(
+                NotificationAction("Hang Up", null, role = com.droidbubble.app.island.activity.controls.ControlRole.HANG_UP),
+                NotificationAction("Speaker", null, role = com.droidbubble.app.island.activity.controls.ControlRole.SPEAKER),
+                NotificationAction("Mute", null, role = com.droidbubble.app.island.activity.controls.ControlRole.MUTE),
+            )
+        )
+
     val recorder: NotificationInfo
         get() = NotificationInfo(
             key = "rec",

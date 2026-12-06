@@ -735,18 +735,22 @@ private fun LiveEyebrow(text: String, color: Color, layout: LiveLayout) {
  * paused recording costs nothing.
  */
 @Composable
-fun LiveWaveform(color: Color, active: Boolean, modifier: Modifier = Modifier, bars: Int = 27) {
+fun LiveWaveform(color: Color, active: Boolean, modifier: Modifier = Modifier, bars: Int = 20, listen: Boolean = true) {
     // A9.1: with IslandFlags.waveformWithoutMic the mic is never opened; the wobble moves while
-    // another app records
+    // another app records. listen = false (a call): never the mic, the wobble while active
     val withoutMic = com.droidbubble.app.island.IslandFlags.waveformWithoutMic
-    MicLevelEffect(active = active && !withoutMic)
+    MicLevelEffect(active = active && !withoutMic && listen)
     val otherAppRecording by com.droidbubble.app.sources.SystemSignals.micInUse.collectAsState()
-    val source = WaveformSourceRule.pick(
+    val source = if (!listen) {
+        if (active) WaveformSource.MOVING else WaveformSource.STILL
+    } else WaveformSourceRule.pick(
         active = active,
         withoutMic = withoutMic,
         micSignalKnown = com.droidbubble.app.island.IslandFlags.systemSources,
         otherAppRecording = otherAppRecording,
-        micHasSignal = MicLevelMeter.hasSignal,
+        // The real history as soon as the meter runs (flat until the first sound), never the
+        // fake wobble for a moment each time a card opens
+        micHasSignal = MicLevelMeter.hasSignal || MicLevelMeter.isRunning,
     )
     val useMic = source == WaveformSource.MIC
     val moving = source == WaveformSource.MOVING
@@ -855,17 +859,23 @@ fun LiveCallView(notification: NotificationInfo, onCollapse: () -> Unit, scale: 
             )
         }
         Spacer(modifier = Modifier.width(layout.gap))
-        // A3.2: the app's own mute button (CallStyle custom action, found by role), before hang-up.
-        // Speaker waits for a speaker glyph the owner approves.
-        val muteAction = if (IslandFlags.callControls && !notification.isIncomingCall) {
+        // A3.2: the app's own speaker button (CallStyle custom action, found by role or title),
+        // before hang-up; an app without one gets its mute button there instead
+        val sideAction = if (IslandFlags.callControls && !notification.isIncomingCall) {
             notification.actions.firstOrNull {
+                it.role == com.droidbubble.app.island.activity.controls.ControlRole.SPEAKER ||
+                    it.title.contains("speaker", ignoreCase = true)
+            } ?: notification.actions.firstOrNull {
                 it.role == com.droidbubble.app.island.activity.controls.ControlRole.MUTE ||
                     it.role == com.droidbubble.app.island.activity.controls.ControlRole.UNMUTE
             }
         } else null
-        if (muteAction != null) {
+        if (sideAction != null) {
+            val isSpeaker = sideAction.role == com.droidbubble.app.island.activity.controls.ControlRole.SPEAKER ||
+                sideAction.title.contains("speaker", ignoreCase = true)
+            val muteAction = sideAction
             LiveRoundButton(
-                icon = IslandIcons.Mic,
+                icon = if (isSpeaker) IslandIcons.Speaker else IslandIcons.Mic,
                 contentDescription = muteAction.title,
                 accent = IslandTokens.ControlLight,
                 size = layout.control,
@@ -1757,7 +1767,15 @@ fun LiveActivityCompactIcon(
     val accent = LiveActivityColors.accentFor(kind)
     when (kind) {
         // I3.2: a ringing call's handset swings every 2.4 s until it is answered
-        LiveActivityKind.CALL -> DynamicIcon(
+        // An answered call: the green wave beside the green timer. It never opens the mic (Android
+        // gives other apps silence during a call, and the mic dot would light up)
+        LiveActivityKind.CALL -> if (!notification.isIncomingCall) LiveWaveform(
+            color = accent,
+            active = true,
+            listen = false,
+            bars = 7,
+            modifier = Modifier.width(26.dp).height(16.dp)
+        ) else DynamicIcon(
             IslandIcons.Compact.Call, contentDescription = null, tint = accent, size = glyph,
             effect = if (notification.isIncomingCall) CALL_WIGGLE else null,
             trigger = IslandStateManager.iconSignals.collectAsState().value.ringStart,

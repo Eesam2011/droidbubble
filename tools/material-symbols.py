@@ -31,7 +31,7 @@ ISLAND = {
     "NotificationsOff": "notifications_off", "Pause": "pause", "PlayArrow": "play_arrow", "Repeat": "repeat",
     "RepeatOne": "repeat_one", "Send": "send", "Shuffle": "shuffle", "SkipNext": "skip_next",
     "SkipPrevious": "skip_previous", "SportsSoccer": "sports_soccer", "Timer": "timer", "Vibration": "vibration",
-    "Wifi": "wifi",
+    "VolumeUp": "volume_up", "Wifi": "wifi",
 }
 ISLAND_MIRRORED = {"Send"}
 

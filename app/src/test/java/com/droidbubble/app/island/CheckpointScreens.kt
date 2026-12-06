@@ -287,6 +287,19 @@ class CheckpointScreens(private val case: Case) {
                     music(); timer(); download(); IslandStateManager.updateFlashlightState(true, level = 3)
                     IslandStateManager.rotateSecondary()
                 },
+                Case("p74_overflow_opened", p) {
+                    music(); timer(); download(); IslandStateManager.updateFlashlightState(true, level = 3)
+                    IslandStateManager.expandOverflow()
+                },
+                Case("p74_call_answered_compact", p) {
+                    IslandStateManager.updateNotification(IslandFixtures.incomingCall)
+                    IslandStateManager.updateNotification(IslandFixtures.answeredCall)
+                },
+                Case("p74_call_answered_expanded", p) {
+                    IslandStateManager.updateNotification(IslandFixtures.incomingCall)
+                    IslandStateManager.updateNotification(IslandFixtures.answeredCall)
+                    IslandStateManager.expand(null)
+                },
                 Case("p74_video_call", p) { IslandStateManager.updateNotification(demo(LiveActivityTester.Demo.VIDEO_CALL)) },
                 Case("p74_navigation_compact", p) { IslandStateManager.updateNotification(demo(LiveActivityTester.Demo.NAVIGATION)) },
                 Case("p74_navigation_expanded", p) {

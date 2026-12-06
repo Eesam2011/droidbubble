@@ -1,6 +1,7 @@
 package com.droidbubble.app.island.scene
 
 import com.droidbubble.app.island.IslandStateManager
+import com.droidbubble.app.island.activity.legacyPriority
 import com.droidbubble.app.island.notificationSlotGate
 import com.droidbubble.app.model.IslandPriority
 import com.droidbubble.app.model.IslandSettings
@@ -18,11 +19,8 @@ fun deriveIslandScene(inputs: IslandInputs, settings: IslandSettings, env: Islan
     // F1.4: "hide on lock screen" was the window's rule only; now the scene carries it for both
     val allowOnLockScreen = !settings.hideOnLockScreen || !inputs.isDeviceLocked
     if (!allowInOrientation || !allowOnLockScreen) return IslandScene.Off
-    // A6.2: in fullscreen, "Hide" shows nothing (and nothing is touchable); "Calls & alarms"
-    // keeps ringing calls, alarms, Time's up and ongoing calls only
-    val fullscreenPolicy = if (env.fullscreen) settings.fullscreenPolicy else IslandSettings.FULLSCREEN_ALWAYS
-    if (fullscreenPolicy == IslandSettings.FULLSCREEN_HIDE) return IslandScene.Off
-    val callsOnly = fullscreenPolicy == IslandSettings.FULLSCREEN_CALLS_ALARMS
+    // Mute mode: only calls (ringing and ongoing), alarms and Time's up show; nothing else
+    val callsOnly = settings.muteMode
 
     val currentMedia = inputs.media
     val currentNotif = inputs.notification
@@ -73,8 +71,13 @@ fun deriveIslandScene(inputs: IslandInputs, settings: IslandSettings, env: Islan
     val ordered = arbitration?.priorities()
         ?: legacyOrder(inputs, settings, isNotification, isMedia, isProgress, isRecording, isFlashlight)
     val overflowCount = if (isDual) arbitration?.overflow?.size ?: 0 else 0
-    val basePrimary: IslandPriority = ordered.firstOrNull() ?: IslandPriority.IDLE
+    // A2.4: "+N" opens the island on the waiting activities' cards (the first two)
+    val overflow = arbitration?.overflow.orEmpty()
+    val overflowOpen = inputs.isExpanded && inputs.overflowExpanded && overflow.isNotEmpty()
+    val basePrimary: IslandPriority =
+        if (overflowOpen) overflow[0].legacyPriority else ordered.firstOrNull() ?: IslandPriority.IDLE
     val baseSecondary: IslandPriority? = when {
+        overflowOpen -> overflow.getOrNull(1)?.legacyPriority
         !isDual -> null
         ordered.size >= 2 -> {
             if (inputs.isPopIn && isNotification && basePrimary != IslandPriority.POP_NOTIFICATION) {

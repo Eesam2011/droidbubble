@@ -68,6 +68,8 @@ data class IslandSettings(
     val spokenAlerts: Boolean = false,
     // A2.4: the "+N" counter beside the bubble when more activities are waiting
     val showOverflowCounter: Boolean = true,
+    // Mute mode: the island shows calls and alarms only
+    val muteMode: Boolean = false,
     // Accessibility: no bounces, stretches or shakes; shapes move without overshoot and content fades (M5)
     val reduceMotion: Boolean = false,
     val animationSpeed: Float = 0.7f,

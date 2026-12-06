@@ -146,21 +146,34 @@ class DeriveIslandSceneTest {
     }
 
     @Test
-    fun fullscreenPolicy() {
-        val inFullscreen = IslandEnv(fullscreen = true)
+    fun plusN_opensTheWaitingActivitiesCards() {
+        val four = IslandInputs(media = song, notification = recorder, progress = download, isFlashlightOn = true)
+        val compact = scene(four)
+        assertEquals(POP_NOTIFICATION, compact.primary)
+        assertEquals(MEDIA, compact.secondary)
+        assertEquals(2, compact.overflowCount)
+        // Tapping "+2": the open island shows the download and the torch, not the recorder and music
+        val open = scene(four.copy(isExpanded = true, overflowExpanded = true))
+        assertEquals(IslandMode.EXPANDED, open.mode)
+        assertEquals(PROGRESS, open.primary)
+        assertEquals(FLASHLIGHT, open.secondary)
+        // Opening the island the usual way still shows the recorder and music
+        assertEquals(POP_NOTIFICATION, scene(four.copy(isExpanded = true)).primary)
+    }
+
+    @Test
+    fun muteMode_showsCallsAndAlarmsOnly() {
+        val mute = base.copy(muteMode = true)
         val all = IslandInputs(media = song, notification = message, recording = recordingOn)
-        // ALWAYS (today's default): nothing changes
-        assertEquals(scene(all), scene(all, env = inFullscreen))
-        // HIDE: nothing at all
-        val hide = base.copy(fullscreenPolicy = IslandSettings.FULLSCREEN_HIDE)
-        assertEquals(IslandMode.OFF, scene(IslandInputs(notification = call), hide, inFullscreen).mode)
-        assertEquals(IslandMode.COMPACT, scene(IslandInputs(media = song), hide).mode)
-        // CALLS & ALARMS: a ringing call shows, media and messages don't
-        val calls = base.copy(fullscreenPolicy = IslandSettings.FULLSCREEN_CALLS_ALARMS)
-        assertEquals(IslandMode.IDLE, scene(all, calls, inFullscreen).mode)
-        assertEquals(POP_NOTIFICATION, scene(IslandInputs(media = song, notification = call), calls, inFullscreen).primary)
-        assertEquals(IslandMode.COMPACT, scene(IslandInputs(media = song, notification = call), calls, inFullscreen).mode)
-        assertNull(scene(IslandInputs(charging = ChargingInfo(80)), calls, inFullscreen).alert)
+        // Off (the default): nothing changes
+        assertEquals(IslandMode.DUAL, scene(all).mode)
+        // On: music, messages and screen recording are hidden
+        assertEquals(IslandMode.IDLE, scene(all, mute).mode)
+        // A call still shows, over music
+        assertEquals(POP_NOTIFICATION, scene(IslandInputs(media = song, notification = call), mute).primary)
+        assertEquals(IslandMode.COMPACT, scene(IslandInputs(media = song, notification = call), mute).mode)
+        // Glances stay quiet
+        assertNull(scene(IslandInputs(charging = ChargingInfo(80)), mute).alert)
     }
 
     @Test

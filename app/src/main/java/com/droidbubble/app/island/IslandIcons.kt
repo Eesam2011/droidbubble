@@ -50,6 +50,7 @@ object IslandIcons {
     /** Mirrors in right-to-left layouts, so the arrow points the way text flows. */
     val Send: ImageVector get() = IslandGlyphs.Send
     val Close: ImageVector get() = IslandGlyphs.Close
+    val Speaker: ImageVector get() = IslandGlyphs.VolumeUp
 
     /** The same glyphs at optical size 20, for the pill, the bubble and the alert pills. */
     object Compact {

@@ -51,6 +51,7 @@ internal object PreferencesKeys {
     val HIGH_CONTRAST = booleanPreferencesKey("high_contrast")
     val SPOKEN_ALERTS = booleanPreferencesKey("spoken_alerts")
     val SHOW_OVERFLOW_COUNTER = booleanPreferencesKey("show_overflow_counter")
+    val MUTE_MODE = booleanPreferencesKey("mute_mode")
     val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
     val ANIMATION_SPEED_MULTIPLIER = floatPreferencesKey("anim_speed_multiplier")
     val LEGACY_ANIMATION_SPEED = stringPreferencesKey("animation_speed")
@@ -160,6 +161,7 @@ internal fun Preferences.toIslandSettings(): IslandSettings {
         highContrast = this[PreferencesKeys.HIGH_CONTRAST] ?: false,
         spokenAlerts = this[PreferencesKeys.SPOKEN_ALERTS] ?: false,
         showOverflowCounter = this[PreferencesKeys.SHOW_OVERFLOW_COUNTER] ?: true,
+        muteMode = this[PreferencesKeys.MUTE_MODE] ?: false,
         reduceMotion = this[PreferencesKeys.REDUCE_MOTION] ?: false,
         animationSpeed = resolvedSpeed,
         blockedPackages = this[PreferencesKeys.BLOCKED_PACKAGES] ?: emptySet(),
@@ -225,6 +227,7 @@ internal fun MutablePreferences.write(s: IslandSettings) {
     this[PreferencesKeys.HIGH_CONTRAST] = s.highContrast
     this[PreferencesKeys.SPOKEN_ALERTS] = s.spokenAlerts
     this[PreferencesKeys.SHOW_OVERFLOW_COUNTER] = s.showOverflowCounter
+    this[PreferencesKeys.MUTE_MODE] = s.muteMode
     this[PreferencesKeys.REDUCE_MOTION] = s.reduceMotion
     this[PreferencesKeys.ANIMATION_SPEED_MULTIPLIER] = s.animationSpeed
     remove(PreferencesKeys.LEGACY_ANIMATION_SPEED)

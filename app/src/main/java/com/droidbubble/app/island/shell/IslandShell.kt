@@ -256,6 +256,7 @@ internal fun IslandShell(
     val flashlightSolo by IslandStateManager.flashlightSolo.collectAsState()
     // A2.4: taps on the "+N" counter
     val secondaryRotation by IslandStateManager.secondaryRotation.collectAsState()
+    val overflowExpanded by IslandStateManager.overflowExpanded.collectAsState()
 
     val view = LocalView.current
     val context = LocalContext.current
@@ -315,6 +316,7 @@ internal fun IslandShell(
         isDeviceLocked = isDeviceLocked,
         flashlightSolo = flashlightSolo,
         secondaryRotation = secondaryRotation,
+        overflowExpanded = overflowExpanded,
     )
     val fullscreen by com.droidbubble.app.island.activity.privacy.FullscreenState.isFullscreen.collectAsState()
     val sceneEnv = IslandEnv(
@@ -1589,47 +1591,74 @@ internal fun IslandShell(
                 }
             }
 
-            // A2.4: "+N" beside the bubble when more activities wait; a tap puts the next one in the
-            // bubble. A circle mirroring the bubble on the pill's other side: the bubble's size,
-            // surface and gap to the pill. No new hue.
-            val overflowCount = scene.overflowCount
-            if (overflowCount > 0 && scene.emergesBubble && animatedBubbleOffsetX > bubbleSize) {
-                val counterX = with(LocalDensity.current) { -animatedBubbleOffsetX.roundToPx() }
-                val counterLabel = if (overflowCount == 1) "1 more activity" else "$overflowCount more activities"
-                Box(
-                    modifier = Modifier
-                        .testTag(IslandTestTags.OVERFLOW)
-                        .offset { IntOffset(x = counterX, y = 0) }
-                        .size(bubbleSize)
-                        .clip(IslandShapeCache.get(bubbleSize / 2))
-                        .background(Color.Black)
-                        .then(
-                            if (bubbleOutline != null) {
-                                Modifier.islandKeyline({ bubbleOutline.colorAt(1f) }, bubbleOutline.width) {
-                                    IslandShapeCache.get(bubbleSize / 2)
-                                }
-                            } else Modifier
-                        )
-                        .semantics(mergeDescendants = true) {
-                            contentDescription = counterLabel
-                            customActions = listOf(
-                                androidx.compose.ui.semantics.CustomAccessibilityAction("Next activity") {
-                                    IslandStateManager.rotateSecondary(); true
-                                }
+            // A2.4: "+N" mirrors the bubble on the pill's other side: the bubble's size, surface and
+            // gap, and its slide and fades, so the two always move together (it slides back into the
+            // camera and fades as a card opens, exactly like the bubble). A tap opens their cards.
+            val shownOverflow = com.droidbubble.app.island.rememberLastNonNull(scene.overflowCount.takeIf { it > 0 }) ?: 0
+            val overflowFade by animateFloatAsState(
+                targetValue = if (scene.overflowCount > 0) 1f else 0f,
+                animationSpec = sizeAnimSpecFloat,
+                label = "overflowFade",
+            )
+            if (shownOverflow > 0 && (isDual || animatedBubbleOffsetX > 1.dp)) {
+                // The bubble's own alpha rules
+                val counterBase = if (isExpanded) {
+                    ((1f - expandProgress * 4f).coerceIn(0f, 1f))
+                } else if (!isOccupied) {
+                    0f
+                } else {
+                    1f
+                }
+                val counterAlpha = counterBase * compactPillAlpha * overflowFade
+                if (counterAlpha > 0.01f) {
+                    val counterEmerged = animatedBubbleOffsetX - (compactMainHalf - bubbleSize / 2f)
+                    val counterContentAlpha = ((counterEmerged - bubbleSize * 0.35f) / (bubbleSize * 0.55f)).coerceIn(0f, 1f) * counterAlpha
+                    val counterX = with(LocalDensity.current) { -animatedBubbleOffsetX.roundToPx() }
+                    val counterLabel = if (shownOverflow == 1) "1 more activity" else "$shownOverflow more activities"
+                    Box(
+                        modifier = Modifier
+                            .testTag(IslandTestTags.OVERFLOW)
+                            .offset { IntOffset(x = counterX, y = 0) }
+                            .size(bubbleSize)
+                            .graphicsLayer {
+                                alpha = counterAlpha
+                            }
+                            .clip(IslandShapeCache.get(bubbleSize / 2))
+                            .background(Color.Black)
+                            .then(
+                                if (bubbleOutline != null) {
+                                    val gap = animatedBubbleOffsetX - bubbleSize / 2f - animatedCompactWidth / 2f
+                                    val emergence = IslandOutline.bubbleEmergence(gap)
+                                    Modifier.islandKeyline({ bubbleOutline.colorAt(emergence) }, bubbleOutline.width) {
+                                        IslandShapeCache.get(bubbleSize / 2)
+                                    }
+                                } else Modifier
+                            )
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = counterLabel
+                                customActions = listOf(
+                                    androidx.compose.ui.semantics.CustomAccessibilityAction("Show other activities") {
+                                        IslandStateManager.expandOverflow(); true
+                                    }
+                                )
+                            }
+                            .then(
+                                if (scene.emergesBubble) Modifier.clickable {
+                                    haptics.perform(IslandHapticEvent.TAP_EXPAND)
+                                    IslandStateManager.expandOverflow()
+                                } else Modifier
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(modifier = Modifier.graphicsLayer { alpha = counterContentAlpha }) {
+                            com.droidbubble.app.island.RollingNumberText(
+                                text = "+$shownOverflow",
+                                color = IslandTokens.ControlLight,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
                             )
                         }
-                        .clickable {
-                            haptics.perform(IslandHapticEvent.TAP_EXPAND)
-                            IslandStateManager.rotateSecondary()
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    com.droidbubble.app.island.RollingNumberText(
-                        text = "+$overflowCount",
-                        color = IslandTokens.ControlLight,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    }
                 }
             }
 
