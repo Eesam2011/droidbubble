@@ -760,13 +760,13 @@ fun MainScreen(
                                                                 isDraggingIslandActivity = true
                                                                 draggingKey = currentKey
                                                                 dragOffset = 0f
-                                                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                                                if (settings.hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                                             },
                                                             onDragEnd = {
                                                                 if (draggingKey == currentKey) {
                                                                     val updatedList = reorderableKeys.toList()
                                                                     viewModel.updateSettings { it.copy(featurePriorities = updatedList) }
-                                                                    view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                                                                    if (settings.hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                                                                 }
                                                                 draggingKey = null
                                                                 isDraggingIslandActivity = false
@@ -789,12 +789,12 @@ fun MainScreen(
                                                                     val item = reorderableKeys.removeAt(currentIndex)
                                                                     reorderableKeys.add(currentIndex + 1, item)
                                                                     dragOffset -= step
-                                                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                                                    if (settings.hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                                                 } else if (dragOffset < -threshold && currentIndex > 0) {
                                                                     val item = reorderableKeys.removeAt(currentIndex)
                                                                     reorderableKeys.add(currentIndex - 1, item)
                                                                     dragOffset += step
-                                                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                                                    if (settings.hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                                                 }
                                                             }
                                                         )
@@ -2337,7 +2337,8 @@ fun AppearancePage(
                     SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.hapticsEnabled) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Haptic Feedback", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text("Vibration", fontWeight = FontWeight.SemiBold) },
+                            supportingContent = { Text("Every vibration from Droidbubble: taps on the island, new alerts, and the ticks in these settings.") },
                             leadingContent = {
                                 Icon(AppIcons.Vibration, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
@@ -2951,7 +2952,7 @@ fun AnimationCurveEditor(
                 onValueChange = { b ->
                     // A tick when the finger crosses the 0.4 soft cap
                     if ((liveBounce < BOUNCE_SOFT_CAP) != (b < BOUNCE_SOFT_CAP)) {
-                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        if (settings.hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     }
                     liveBounce = b
                 },
