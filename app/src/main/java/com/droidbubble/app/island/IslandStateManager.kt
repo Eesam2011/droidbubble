@@ -590,9 +590,24 @@ object IslandStateManager {
         }
     }
 
+    /**
+     * A7.1: whether a glance may show now: never over a ringing call or alarm (the arbiter's
+     * "no T4 over T0"), in one place for every glance.
+     */
+    private fun glanceAllowed(): Boolean = !isIncomingCallRinging &&
+        store.activities.value.values.none { it.tier == com.droidbubble.app.island.activity.Tier.T0_INTERRUPT }
+
+    /** A7.1: the glance as a T4 store entry that expires with it (same kind replaces). */
+    private fun mirrorGlance(kind: com.droidbubble.app.sources.SystemActivitySource.Glance, ttlMs: Long, text: String? = null) {
+        val now = IslandClock.wallMs()
+        store.expire(now)
+        store.upsert(com.droidbubble.app.sources.SystemActivitySource.spec(kind, now, ttlMs, text))
+    }
+
     fun triggerUnlockEvent() {
         // Never fold a ringing call card away for a passing system alert
-        if (isIncomingCallRinging) return
+        if (!glanceAllowed()) return
+        mirrorGlance(com.droidbubble.app.sources.SystemActivitySource.Glance.UNLOCK, timings.unlock)
         if (_isExpanded.value) collapse()
         unlockJob?.cancel()
         _isUnlocked.value = true
@@ -608,7 +623,8 @@ object IslandStateManager {
     fun triggerWifiEvent() = triggerConnectionAlert(ConnectionAlert.WIFI)
 
     private fun triggerConnectionAlert(kind: ConnectionAlert) {
-        if (isIncomingCallRinging) return
+        if (!glanceAllowed()) return
+        mirrorGlance(com.droidbubble.app.sources.SystemActivitySource.Glance.CONNECTION, timings.connection, kind.name)
         if (_isExpanded.value) collapse()
         restoreIsland()
         bluetoothJob?.cancel()
@@ -623,7 +639,8 @@ object IslandStateManager {
 
     fun triggerRingerModeEvent(mode: RingerMode) {
         // Some phones switch the ringer / audio mode as a call starts ringing
-        if (isIncomingCallRinging) return
+        if (!glanceAllowed()) return
+        mirrorGlance(com.droidbubble.app.sources.SystemActivitySource.Glance.RINGER, timings.ringer, mode.name)
         if (_isExpanded.value) collapse()
         ringerJob?.cancel()
         _activeRingerMode.value = mode
@@ -634,7 +651,8 @@ object IslandStateManager {
     }
 
     fun triggerChargingEvent(percentage: Int, wattage: Double? = null) {
-        if (isIncomingCallRinging) return
+        if (!glanceAllowed()) return
+        mirrorGlance(com.droidbubble.app.sources.SystemActivitySource.Glance.CHARGING, timings.charging, percentage.toString())
         if (_isExpanded.value) collapse()
         restoreIsland()
         chargingJob?.cancel()
