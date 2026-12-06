@@ -29,6 +29,14 @@
             <action android:name="android.intent.action.SEND" />
             <data android:mimeType="*/*" />
         </intent>
+        <!-- A6.1: the foreground app's category (games) and the default camera -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
+        </intent>
         <package android:name="com.google.android.gm" />
         <package android:name="com.zoho.mail" />
     </queries>

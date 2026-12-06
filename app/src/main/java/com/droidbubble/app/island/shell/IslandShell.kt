@@ -309,10 +309,12 @@ internal fun IslandShell(
         isDeviceLocked = isDeviceLocked,
         flashlightSolo = flashlightSolo,
     )
+    val fullscreen by com.droidbubble.app.island.activity.privacy.FullscreenState.isFullscreen.collectAsState()
     val sceneEnv = IslandEnv(
         isLandscape = isLandscape,
         screenWidthDp = configuration.screenWidthDp,
         fontScale = LocalDensity.current.fontScale,
+        fullscreen = fullscreen,
     )
     val scene = remember(sceneInputs, settings, sceneEnv) { deriveIslandScene(sceneInputs, settings, sceneEnv) }
     // Locked with "hide on lock screen": the window is gone too (F1.4)

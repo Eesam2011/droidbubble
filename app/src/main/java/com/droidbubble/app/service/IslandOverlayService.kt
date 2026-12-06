@@ -94,6 +94,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 import com.droidbubble.app.util.traced
 
+/** A6.1: how long the status bar must stay hidden before it counts as fullscreen. */
+private const val FULLSCREEN_SETTLE_MS = 450L
+
 class IslandOverlayService : Service() {
 
     companion object {
@@ -483,6 +486,46 @@ class IslandOverlayService : Service() {
         updateWindowState(IslandStateManager.isExpanded.value)
     }
 
+    // ---- A6.1: fullscreen signals ----
+
+    private val fullscreenHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    private var lastStatusBarVisible: Boolean? = null
+    private val fullscreenSettle = Runnable {
+        com.droidbubble.app.island.activity.privacy.FullscreenState.onStatusBar(lastStatusBarVisible, android.os.SystemClock.uptimeMillis())
+    }
+
+    private fun onIslandInsets(insets: android.view.WindowInsets) {
+        val visible = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching { insets.isVisible(android.view.WindowInsets.Type.statusBars()) }.getOrNull()
+        } else null
+        lastStatusBarVisible = visible
+        com.droidbubble.app.island.activity.privacy.FullscreenState.onStatusBar(visible, android.os.SystemClock.uptimeMillis())
+        fullscreenHandler.removeCallbacks(fullscreenSettle)
+        // A hidden bar counts once it has stayed hidden (split screen and the shade flicker it)
+        if (visible == false) fullscreenHandler.postDelayed(fullscreenSettle, FULLSCREEN_SETTLE_MS)
+    }
+
+    private var defaultCameraPackage: String? = null
+    private var defaultCameraLooked = false
+
+    private fun onForegroundForFullscreen(pkg: String?) {
+        if (pkg == null) {
+            com.droidbubble.app.island.activity.privacy.FullscreenState.onForeground(isGame = false, isCamera = false)
+            return
+        }
+        val isGame = runCatching {
+            packageManager.getApplicationInfo(pkg, 0).category == android.content.pm.ApplicationInfo.CATEGORY_GAME
+        }.getOrDefault(false)
+        if (!defaultCameraLooked) {
+            defaultCameraLooked = true
+            defaultCameraPackage = runCatching {
+                packageManager.resolveActivity(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), 0)
+                    ?.activityInfo?.packageName
+            }.getOrNull()
+        }
+        com.droidbubble.app.island.activity.privacy.FullscreenState.onForeground(isGame, isCamera = pkg == defaultCameraPackage)
+    }
+
     private fun startForegroundService() {
         val openIntent = Intent(this, MainActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(
@@ -736,6 +779,9 @@ class IslandOverlayService : Service() {
             setViewTreeLifecycleOwner(lifecycleOwner)
             setViewTreeSavedStateRegistryOwner(lifecycleOwner)
             setViewTreeViewModelStoreOwner(lifecycleOwner)
+            // A6.1: the status bar hidden is one fullscreen signal [M]: not every OEM reports it
+            // to overlay windows, and below API 30 there is no per-type visibility (no signal)
+            onInsets = { insets -> onIslandInsets(insets) }
             addView(view, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
         }
         islandFrame = frame
@@ -785,6 +831,16 @@ class IslandOverlayService : Service() {
                 // The boost rides on the resize above; if the size didn't change it goes alone
                 pushWindow()
             }
+        }
+
+        // A6.1: fullscreen reaches the scene through the env
+        overlayJobs += serviceScope.launch {
+            com.droidbubble.app.island.activity.privacy.FullscreenState.isFullscreen.collect {
+                envState.value = currentEnv()
+            }
+        }
+        overlayJobs += serviceScope.launch {
+            IslandStateManager.foregroundPackage.collect { pkg -> onForegroundForFullscreen(pkg) }
         }
 
         // F5.4 envelope trial: a card's measured height changed (new text, the reply field)
@@ -874,6 +930,7 @@ class IslandOverlayService : Service() {
             screenWidthDp = config.screenWidthDp,
             // The same clamp the overlay content applies to the font scale (C3.10)
             fontScale = com.droidbubble.app.island.IslandFontScale.card(config.fontScale),
+            fullscreen = com.droidbubble.app.island.activity.privacy.FullscreenState.isFullscreen.value,
         )
     }
     private val settingsFlow: kotlinx.coroutines.flow.Flow<IslandSettings>
