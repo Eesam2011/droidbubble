@@ -92,6 +92,9 @@ class LiveActivityKindTest {
         val snoozed = n(pkg = "com.google.android.deskclock", app = "Clock", title = "Alarm", text = "Snoozing until 7:10 AM")
         assertEquals(LiveActivityKind.ALARM, liveActivityKind(snoozed))
         assertEquals("7:10 AM", alarmTimeText(snoozed))
+        // The island shows it without AM / PM; speech keeps them
+        assertEquals("7:10", alarmTimeShown(snoozed))
+        assertEquals("12:00", alarmTimeShown(n(pkg = "com.google.android.deskclock", title = "Alarm", text = "12:00 p.m.")))
         // Upcoming alarm: not ongoing, still the alarm design
         assertEquals(LiveActivityKind.ALARM, liveActivityKind(n(pkg = "com.oneplus.deskclock", title = "Upcoming alarm", text = "Wed 7:00 AM", ongoing = false)))
     }

@@ -93,7 +93,8 @@ internal object PreferencesKeys {
     val SPLIT_BOUNCE = floatPreferencesKey("split_bounce")
     val FEATURE_PRIORITIES = stringPreferencesKey("feature_priorities")
     val ISLAND_STYLE = stringPreferencesKey("island_style")
-    val FULLSCREEN_POLICY = stringPreferencesKey("fullscreen_policy")
+    /** The removed "In Fullscreen" option (Mute Mode replaced it); cleared on the next save. */
+    val OLD_FULLSCREEN_POLICY = stringPreferencesKey("fullscreen_policy")
     val ENVELOPE_WINDOW_TRIAL = booleanPreferencesKey("envelope_window_trial")
     val SWIPE_RESISTANCE = booleanPreferencesKey("swipe_resistance")
 }
@@ -191,7 +192,6 @@ internal fun Preferences.toIslandSettings(): IslandSettings {
         splitDuration = this[PreferencesKeys.SPLIT_DURATION] ?: curves.split.duration,
         splitBounce = this[PreferencesKeys.SPLIT_BOUNCE] ?: curves.split.bounce,
         islandStyle = IslandSettings.normalizeStyle(this[PreferencesKeys.ISLAND_STYLE]),
-        fullscreenPolicy = IslandSettings.normalizeFullscreen(this[PreferencesKeys.FULLSCREEN_POLICY]),
         featurePriorities = parseFeaturePriorities(this[PreferencesKeys.FEATURE_PRIORITIES]),
         envelopeWindowTrial = this[PreferencesKeys.ENVELOPE_WINDOW_TRIAL] ?: false,
         swipeResistance = this[PreferencesKeys.SWIPE_RESISTANCE] ?: true,
@@ -260,7 +260,7 @@ internal fun MutablePreferences.write(s: IslandSettings) {
     this[PreferencesKeys.SPLIT_BOUNCE] = s.splitBounce
     this[PreferencesKeys.FEATURE_PRIORITIES] = s.featurePriorities.joinToString(",")
     this[PreferencesKeys.ISLAND_STYLE] = IslandSettings.normalizeStyle(s.islandStyle)
-    this[PreferencesKeys.FULLSCREEN_POLICY] = IslandSettings.normalizeFullscreen(s.fullscreenPolicy)
+    remove(PreferencesKeys.OLD_FULLSCREEN_POLICY)
     this[PreferencesKeys.ENVELOPE_WINDOW_TRIAL] = s.envelopeWindowTrial
     this[PreferencesKeys.SWIPE_RESISTANCE] = s.swipeResistance
 }

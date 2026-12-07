@@ -44,9 +44,9 @@ class ArbiterTest {
 
     private fun run(vararg specs: LiveActivitySpec, now: Long = 1_000L, order: List<OrderBucket> = defaultOrder,
                     priority: Set<String> = emptySet(), foreground: String? = null, peek: Peek? = null,
-                    fullscreen: FullscreenGate = FullscreenGate.NotFullscreen, lock: LockContext = LockContext.Unlocked,
+                    lock: LockContext = LockContext.Unlocked,
                     overrides: Map<String, Tier> = emptyMap()) =
-        arbitrate(ArbiterInput(specs.toList(), now, order, priority, overrides, foreground, fullscreen, lock, peek))
+        arbitrate(ArbiterInput(specs.toList(), now, order, priority, overrides, foreground, lock, peek))
 
     @Test
     fun empty() {
@@ -182,14 +182,6 @@ class ArbiterTest {
         val stale = media.copy(staleAt = 500L)
         assertNull(run(stale, now = 1_000L).primary)
         assertEquals("hidden · stale", run(stale, now = 1_000L).reasons[stale.id]?.rule)
-    }
-
-    @Test
-    fun fullscreenGate() {
-        val all = arrayOf(media, ongoingCall, ringingCall, timer("t", 1L))
-        assertEquals(listOf(ringingCall, ongoingCall), run(*all, fullscreen = FullscreenGate.CallsAndAlarmsOnly).ranked)
-        assertNull(run(*all, fullscreen = FullscreenGate.Hide).primary)
-        assertEquals(4, run(*all).ranked.size)
     }
 
     @Test

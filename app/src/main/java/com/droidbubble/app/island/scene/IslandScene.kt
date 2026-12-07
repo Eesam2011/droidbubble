@@ -44,8 +44,6 @@ data class IslandEnv(
     val isLandscape: Boolean = false,
     val screenWidthDp: Int = 411,
     val fontScale: Float = 1f,
-    /** A6.1: a game, the camera, or the status bar hidden (FullscreenState). */
-    val fullscreen: Boolean = false,
 )
 
 enum class IslandMode {

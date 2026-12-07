@@ -223,6 +223,14 @@ fun alarmTimeText(n: NotificationInfo): String? =
     CLOCK_TIME_REGEX.find(com.droidbubble.app.island.activity.text.Digits.normalizeDigits(n.text))?.value
         ?: CLOCK_TIME_REGEX.find(com.droidbubble.app.island.activity.text.Digits.normalizeDigits(n.title))?.value
 
+private val MERIDIEM_REGEX = Regex("""\s?[AaPp]\.?[Mm]\.?$""")
+
+/**
+ * The alarm time as the island shows it, without AM / PM ("7:00"): an alarm is always the next
+ * one, so the half of the day goes without saying (owner). Speech keeps [alarmTimeText].
+ */
+fun alarmTimeShown(n: NotificationInfo): String? = alarmTimeText(n)?.replace(MERIDIEM_REGEX, "")
+
 /** Short status for a ride / delivery / flight: the app's own chip, an ETA, or the progress. */
 fun trackingChipText(n: NotificationInfo): String? =
     n.shortCriticalText?.takeIf { it.isNotBlank() }
@@ -1294,7 +1302,7 @@ fun LiveActivityNotificationView(notification: NotificationInfo, kind: LiveActiv
             )
         }
         LiveActivityKind.ALARM -> LiveTimerRow(
-            timeText = if (notification.liveTimerBaseMs > 0L) timeText else alarmTimeText(notification) ?: timeText,
+            timeText = if (notification.liveTimerBaseMs > 0L) timeText else alarmTimeShown(notification) ?: timeText,
             label = if ("snooz" in "${notification.title} ${notification.text}".lowercase()) "Snoozed" else "Alarm",
             accent = LiveActivityColors.AlarmYellow,
             isPaused = true,
@@ -1369,7 +1377,7 @@ fun LiveAlertView(
     val accent = LiveActivityColors.AlarmYellow
     val liveTime = rememberLiveTimerText(notification)
     // Time's up already shows the overtime with its minus; don't double it
-    val trailing = liveTime?.let { if (it.startsWith("-")) it else "-$it" } ?: alarmTimeText(notification)
+    val trailing = liveTime?.let { if (it.startsWith("-")) it else "-$it" } ?: alarmTimeShown(notification)
     val headline = when {
         isTimer && notification.title.isNotBlank() && !notification.title.equals("Timer", ignoreCase = true) -> notification.title
         isTimer -> "Time's up"
@@ -1826,7 +1834,7 @@ fun LiveActivityCompactIcon(
 fun liveCompactText(n: NotificationInfo, kind: LiveActivityKind): String? = when (kind) {
     LiveActivityKind.TRACKING -> trackingChipText(n) ?: n.title
     LiveActivityKind.SPORTS -> parseLiveScore(n)?.let { "${it.homeScore}–${it.awayScore}" }
-    LiveActivityKind.ALERT -> if (isTimerAlert(n)) "Time's up" else alarmTimeText(n) ?: "Alarm"
-    LiveActivityKind.ALARM -> if (n.liveTimerBaseMs > 0L) null else alarmTimeText(n)
+    LiveActivityKind.ALERT -> if (isTimerAlert(n)) "Time's up" else alarmTimeShown(n) ?: "Alarm"
+    LiveActivityKind.ALARM -> if (n.liveTimerBaseMs > 0L) null else alarmTimeShown(n)
     else -> null
 }

@@ -110,7 +110,7 @@ class LegacySpecMapperTest {
             assertTrue(it.alerting)
         }
         spec(Demo.ALARM).let {
-            assertEquals(Slot.Text("7:00 AM", numeric = true, tint = AccentRole.WARNING, countDown = false), it.compactTrailing)
+            assertEquals(Slot.Text("7:00", numeric = true, tint = AccentRole.WARNING, countDown = false), it.compactTrailing)
         }
         spec(Demo.DOWNLOAD).let {
             assertEquals(legacy, it.compactLeading)

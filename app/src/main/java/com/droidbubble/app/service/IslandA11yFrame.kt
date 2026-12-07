@@ -25,14 +25,6 @@ class IslandA11yFrame @JvmOverloads constructor(
 
     private val clear = Runnable { onFocusInside(false) }
 
-    /** A6.1: sees every insets pass (status bar shown or hidden). The insets go on unchanged. */
-    var onInsets: ((android.view.WindowInsets) -> Unit)? = null
-
-    override fun onApplyWindowInsets(insets: android.view.WindowInsets): android.view.WindowInsets {
-        runCatching { onInsets?.invoke(insets) }
-        return super.onApplyWindowInsets(insets)
-    }
-
     override fun onRequestSendAccessibilityEvent(child: View, event: AccessibilityEvent): Boolean {
         onAccessibilityEventType(event.eventType)
         return super.onRequestSendAccessibilityEvent(child, event)

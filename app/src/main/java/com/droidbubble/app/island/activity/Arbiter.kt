@@ -2,19 +2,6 @@ package com.droidbubble.app.island.activity
 
 import com.droidbubble.app.island.activity.privacy.LockContext
 
-/**
- * A6: the fullscreen state combined with the user's "In fullscreen apps" policy. Until A6 lands
- * the scene passes [NotFullscreen].
- */
-enum class FullscreenGate {
-    /** Not fullscreen, or the policy is "Always": nothing is filtered. */
-    NotFullscreen,
-    /** Fullscreen with "Calls & alarms only": T0 plus ongoing calls. */
-    CallsAndAlarmsOnly,
-    /** Fullscreen with "Hide": nothing shows. */
-    Hide,
-}
-
 /** The current T3 pop-in: [id] peeks until [untilMs] (IslandTimings.peek). */
 data class Peek(val id: ActivityId, val untilMs: Long)
 
@@ -28,7 +15,6 @@ data class ArbiterInput(
     /** A2.5: per-app tier. */
     val tierOverrides: Map<String, Tier> = emptyMap(),
     val foregroundPackage: String? = null,
-    val fullscreen: FullscreenGate = FullscreenGate.NotFullscreen,
     val lock: LockContext = LockContext.Unlocked,
     val peek: Peek? = null,
 )
@@ -174,12 +160,6 @@ private fun hiddenBecause(spec: LiveActivitySpec, tier: Tier, input: ArbiterInpu
     spec.staleAt?.let { if (it <= input.now) return "stale" }
     if (tier != Tier.T0_INTERRUPT && spec.packageName != null && spec.packageName == input.foregroundPackage) {
         return "app on screen"
-    }
-    when (input.fullscreen) {
-        FullscreenGate.NotFullscreen -> Unit
-        FullscreenGate.Hide -> return "fullscreen"
-        FullscreenGate.CallsAndAlarmsOnly ->
-            if (tier != Tier.T0_INTERRUPT && spec.kind != ActivityKind.CALL_ONGOING) return "fullscreen, calls and alarms only"
     }
     if (input.lock.locked && spec.privacy.visibility == PrivacySpec.VISIBILITY_SECRET) return "secret on the lock screen"
     return null
