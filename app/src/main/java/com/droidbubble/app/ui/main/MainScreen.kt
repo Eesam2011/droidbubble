@@ -526,214 +526,46 @@ fun MainScreen(
                 )
             }
 
+            // C5.6: the reorder list, with TalkBack move actions and a 48 dp handle
             item {
-                val reorderableKeys = remember {
-                    val valid = listOf(
-                        "CALL",
-                        "MEDIA",
-                        "NOTIFICATION",
-                        "PROGRESS",
-                        "RECORDING",
-                        "FLASHLIGHT"
-                    )
-                    val list = settings.featurePriorities.filter { it in valid }.toMutableList()
-                    for (v in valid) {
-                        if (v !in list) list.add(v)
-                    }
-                    list.toMutableStateList()
+                val validKeys = listOf("CALL", "MEDIA", "NOTIFICATION", "PROGRESS", "RECORDING", "FLASHLIGHT")
+                val orderedKeys = remember(settings.featurePriorities) {
+                    val list = settings.featurePriorities.filter { it in validKeys }.toMutableList()
+                    for (v in validKeys) if (v !in list) list.add(v)
+                    list.toList()
                 }
-                var draggingKey by remember { mutableStateOf<String?>(null) }
-                var dragOffset by remember { mutableStateOf(0f) }
-                var itemHeightPx by remember { mutableStateOf(0f) }
-
-                LaunchedEffect(settings.featurePriorities) {
-                    if (draggingKey == null) {
-                        val valid = listOf(
-                            "CALL",
-                            "MEDIA",
-                            "NOTIFICATION",
-                            "PROGRESS",
-                            "RECORDING",
-                            "FLASHLIGHT"
-                        )
-                        val list = settings.featurePriorities.filter { it in valid }.toMutableList()
-                        for (v in valid) {
-                            if (v !in list) list.add(v)
+                ActivityPriorityList(
+                    keys = orderedKeys,
+                    checked = { key ->
+                        when (key) {
+                            "CALL" -> settings.showCalls
+                            "MEDIA" -> settings.showMedia
+                            "NOTIFICATION" -> settings.showNotifications
+                            "PROGRESS" -> settings.showLiveProgress
+                            "RECORDING" -> settings.showScreenRecording
+                            "FLASHLIGHT" -> settings.showFlashlight
+                            else -> false
                         }
-                        if (reorderableKeys.toList() != list) {
-                            reorderableKeys.clear()
-                            reorderableKeys.addAll(list)
-                        }
-                    }
-                }
-
-                val density = LocalDensity.current
-                val cardGapPx = with(density) { 4.dp.toPx() }
-                val effectiveCardHeight = if (itemHeightPx > 0f) itemHeightPx else with(density) { 64.dp.toPx() }
-
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    reorderableKeys.forEachIndexed { index, featureKey ->
-                        key(featureKey) {
-                            val currentKey = featureKey
-                            val isBeingDragged = draggingKey == currentKey
-                            val zIdx = if (isBeingDragged) 10f else 1f
-
-                            val itemPosition = when {
-                                index == 0 -> GroupPosition.TOP
-                                // The Live Activities row below closes the group
-                                else -> GroupPosition.MIDDLE
-                            }
-
-                            val isFeatureChecked = when (currentKey) {
-                                "CALL" -> settings.showCalls
-                                "MEDIA" -> settings.showMedia
-                                "NOTIFICATION" -> settings.showNotifications
-                                "PROGRESS" -> settings.showLiveProgress
-                                "RECORDING" -> settings.showScreenRecording
-                                "FLASHLIGHT" -> settings.showFlashlight
-                                else -> false
-                            }
-
-                            val featureTitle = when (currentKey) {
-                                "CALL" -> "Phone Calls"
-                                "MEDIA" -> "Media Player"
-                                "NOTIFICATION" -> "Message Notifications"
-                                "PROGRESS" -> "Live Progress & Activities"
-                                "RECORDING" -> "Screen Recording Indicator"
-                                "FLASHLIGHT" -> "Flashlight Indicator"
-                                else -> currentKey
-                            }
-
-                            val featureIcon = when (currentKey) {
-                                "CALL" -> AppIcons.Call
-                                "MEDIA" -> AppIcons.MusicNote
-                                "NOTIFICATION" -> AppIcons.Notifications
-                                "PROGRESS" -> AppIcons.Animation
-                                "RECORDING" -> AppIcons.Videocam
-                                "FLASHLIGHT" -> AppIcons.FlashlightOn
-                                else -> AppIcons.Apps
-                            }
-
-                            val cardModifier = Modifier
-                                .fillMaxWidth()
-                                .zIndex(zIdx)
-                                .onGloballyPositioned { coords ->
-                                    if (!isBeingDragged && coords.size.height > 0) {
-                                        itemHeightPx = coords.size.height.toFloat() + cardGapPx
-                                    }
-                                }
-                                .graphicsLayer {
-                                    if (isBeingDragged) {
-                                        translationY = dragOffset
-                                        scaleX = 1.02f
-                                        scaleY = 1.02f
-                                        shadowElevation = 14.dp.toPx()
-                                    }
-                                }
-
-                            SettingsCardItem(
-                                position = if (isBeingDragged) GroupPosition.SINGLE else itemPosition,
-                                modifier = cardModifier,
-                                isActive = isFeatureChecked
-                            ) {
-                                ListItem(
-                                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                    headlineContent = { Text(featureTitle, fontWeight = FontWeight.SemiBold) },
-                                    leadingContent = {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(36.dp)
-                                                    .pointerInput(currentKey) {
-                                                        detectVerticalDragGestures(
-                                                            onDragStart = {
-                                                                isDraggingIslandActivity = true
-                                                                draggingKey = currentKey
-                                                                dragOffset = 0f
-                                                                if (settings.hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                                            },
-                                                            onDragEnd = {
-                                                                if (draggingKey == currentKey) {
-                                                                    val updatedList = reorderableKeys.toList()
-                                                                    viewModel.updateSettings { it.copy(featurePriorities = updatedList) }
-                                                                    if (settings.hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                                                                }
-                                                                draggingKey = null
-                                                                isDraggingIslandActivity = false
-                                                                dragOffset = 0f
-                                                            },
-                                                            onDragCancel = {
-                                                                draggingKey = null
-                                                                isDraggingIslandActivity = false
-                                                                dragOffset = 0f
-                                                            },
-                                                            onVerticalDrag = { change, dragAmount ->
-                                                                change.consume()
-                                                                if (draggingKey != currentKey) return@detectVerticalDragGestures
-                                                                dragOffset += dragAmount
-                                                                val currentIndex = reorderableKeys.indexOf(currentKey)
-                                                                if (currentIndex == -1) return@detectVerticalDragGestures
-                                                                val step = if (itemHeightPx > 0f) itemHeightPx else effectiveCardHeight
-                                                                val threshold = step * 0.5f
-                                                                if (dragOffset > threshold && currentIndex < reorderableKeys.lastIndex) {
-                                                                    val item = reorderableKeys.removeAt(currentIndex)
-                                                                    reorderableKeys.add(currentIndex + 1, item)
-                                                                    dragOffset -= step
-                                                                    if (settings.hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                                                } else if (dragOffset < -threshold && currentIndex > 0) {
-                                                                    val item = reorderableKeys.removeAt(currentIndex)
-                                                                    reorderableKeys.add(currentIndex - 1, item)
-                                                                    dragOffset += step
-                                                                    if (settings.hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                                                }
-                                                            }
-                                                        )
-                                                    },
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = AppIcons.Menu,
-                                                    contentDescription = "Drag to reorder",
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
-                                            Icon(
-                                                imageVector = featureIcon,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    },
-                                    trailingContent = {
-                                        Switch(
-                                            checked = isFeatureChecked,
-                                            onCheckedChange = { checked ->
-                                                viewModel.updateSettings { s ->
-                                                    when (currentKey) {
-                                                        "CALL" -> s.copy(showCalls = checked)
-                                                        "MEDIA" -> s.copy(showMedia = checked)
-                                                        "NOTIFICATION" -> s.copy(showNotifications = checked)
-                                                        "PROGRESS" -> s.copy(showLiveProgress = checked)
-                                                        "RECORDING" -> s.copy(showScreenRecording = checked)
-                                                        "FLASHLIGHT" -> s.copy(showFlashlight = checked)
-                                                        else -> s
-                                                    }
-                                                }
-                                            }
-                                        )
-                                    }
-                                )
+                    },
+                    onMove = { from, to ->
+                        viewModel.updateSettings { it.copy(featurePriorities = movedTo(orderedKeys, from, to)) }
+                    },
+                    onToggle = { key, checked ->
+                        viewModel.updateSettings { s ->
+                            when (key) {
+                                "CALL" -> s.copy(showCalls = checked)
+                                "MEDIA" -> s.copy(showMedia = checked)
+                                "NOTIFICATION" -> s.copy(showNotifications = checked)
+                                "PROGRESS" -> s.copy(showLiveProgress = checked)
+                                "RECORDING" -> s.copy(showScreenRecording = checked)
+                                "FLASHLIGHT" -> s.copy(showFlashlight = checked)
+                                else -> s
                             }
                         }
-                    }
-
+                    },
+                    hapticsEnabled = settings.hapticsEnabled,
+                    onDraggingChange = { isDraggingIslandActivity = it },
+                    trailingRow = {
                     // B3.2: Live Activities closes the Island Activities group. A fixed row, not a
                     // featurePriorities key (Phase 7 A2.2 adds the LIVE bucket with a migration), so
                     // it has no drag handle; the blank handle slot keeps its icon in line.
@@ -750,7 +582,7 @@ fun MainScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Spacer(modifier = Modifier.size(36.dp))
+                                    Spacer(modifier = Modifier.size(48.dp))
                                     Icon(
                                         imageVector = AppIcons.Timer,
                                         contentDescription = null,
@@ -768,7 +600,8 @@ fun MainScreen(
                             }
                         )
                     }
-                }
+                    }
+                )
             }
 
             // SECTION 5A: PRIORITY APPS (their notifications take over the main pill)

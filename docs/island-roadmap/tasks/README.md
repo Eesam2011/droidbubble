@@ -316,7 +316,7 @@ The fastest visible wins are B2 (touch pass-through), M1.3 and M1.4 (one-body mo
 | C5.3 | Quieter update row | done (the always-primary banner is gone; UpdateRow is a standard row 'App updates' at the end of the list: 'Version <x> · Up to date', 'Checking…', 'Version <x> · Tap to check'; secondaryContainer with BETA while an update is available or downloading, opening the existing sheet; the percentage uses tnum; the notification half was already done when the update notification was removed (943d9f5); UpdateRowTest) |
 | C5.4 | Steady value chips (tnum) | todo |
 | C5.5 | Remove "Coming soon" | done |
-| C5.6 | Reorder list accessibility | todo |
+| C5.6 | Reorder list accessibility | done (ActivityPriorityList in its own file: rows say 'Position i of n' and carry Move up / Move to top / Move down (not past the ends), each one onMove; the drag keeps its look and writes once on drop; the handle is a 48 dp target with no label (the icon column is 12 dp wider, the Live Activities spacer follows); CONFIRM haptic on API 30+, CLOCK_TICK below; ActivityPriorityListTest; check later with TalkBack: 'Move up' on Media reads 'Position 1 of 5') |
 
 ---
 
