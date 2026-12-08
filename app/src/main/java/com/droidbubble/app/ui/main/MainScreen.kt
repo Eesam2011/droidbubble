@@ -1591,6 +1591,11 @@ fun DimensionsPage(
         }
     }
 
+    // C2.2: live preview while tuning
+    val previewRunning = rememberIslandPreviewable(settings)
+    val previewHint = islandPreviewHint(settings, PermissionHelper.isOverlayGranted(LocalContext.current), System.currentTimeMillis())
+    IslandPreviewEffect(running = previewRunning && settings.showLiveProgress)
+
     Scaffold(
         modifier = modifier,
         snackbarHost = { SnackbarHost(resetSnackbar) },
@@ -1621,6 +1626,9 @@ fun DimensionsPage(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // C2.2: the real island shows a "Preview" sample while this page is open
+            previewHint?.let { hint -> item { IslandPreviewHint(hint) } }
+
             item {
                 val currentCutoutMode = when {
                     settings.isLeftCutout -> CutoutModeOption.LEFT
@@ -1718,6 +1726,9 @@ fun DimensionsPage(
                     }
                 }
             }
+
+            // C2.2: a short look at the open card; it folds back by itself
+            item { PreviewExpandedButton(enabled = previewRunning) }
         }
     }
 }
@@ -1935,6 +1946,11 @@ fun AppearancePage(
         }
     }
 
+    // C2.2: live preview while tuning
+    val previewRunning = rememberIslandPreviewable(settings)
+    val previewHint = islandPreviewHint(settings, PermissionHelper.isOverlayGranted(LocalContext.current), System.currentTimeMillis())
+    IslandPreviewEffect(running = previewRunning && settings.showLiveProgress)
+
     Scaffold(
         modifier = modifier,
         snackbarHost = { SnackbarHost(resetSnackbar) },
@@ -1965,6 +1981,9 @@ fun AppearancePage(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // C2.2: the real island shows a "Preview" sample while this page is open
+            previewHint?.let { hint -> item { IslandPreviewHint(hint) } }
+
             item {
                 IslandStylePicker(
                     selectedStyle = settings.islandStyle,
@@ -2189,6 +2208,9 @@ fun AppearancePage(
                     }
                 }
             }
+
+            // C2.2: see the open card before tuning its motion
+            item { PreviewExpandedButton(enabled = previewRunning) }
 
             item {
                 AnimationCurveEditor(
