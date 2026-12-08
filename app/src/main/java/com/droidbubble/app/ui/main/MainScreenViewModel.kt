@@ -198,7 +198,15 @@ class MainScreenViewModel(private val repository: SettingsRepository) : ViewMode
             } else {
                 IslandOverlayService.stop(context)
             }
+            // C4.3: the tile shows On / Off within a second
+            com.droidbubble.app.service.IslandPause.requestTileRefresh(context)
         }
+    }
+
+    /** C4.2: ends a timed pause from the app (the service and the tile follow the setting). */
+    fun resumePause(context: Context) {
+        val app = context.applicationContext
+        viewModelScope.launch { com.droidbubble.app.service.IslandPause.resume(app) }
     }
 
     fun loadInstalledApps(context: Context) {

@@ -457,6 +457,17 @@ fun MainScreen(
                 }
             }
 
+            // C4.2: "Paused until 15:40" with Resume; C4.3: add the Quick Settings tile (Android 13+)
+            item {
+                val pausedText = rememberPausedLine(settings)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (pausedText != null) {
+                        PausedRow(text = pausedText, onResume = { viewModel.resumePause(context) })
+                    }
+                    AddTileButton()
+                }
+            }
+
             // TABS: ISLAND DIMENSIONS & APPEARANCE
             item {
                 Column(
@@ -2289,7 +2300,16 @@ fun AccessibilityPage(
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text("Auto-Dismiss Notifications", fontWeight = FontWeight.SemiBold) },
-                            supportingContent = { Text("Dismiss notification cards automatically after 3 seconds") },
+                            supportingContent = {
+                                Column {
+                                    Text("Dismiss notification cards automatically after 3 seconds")
+                                    // C4.4: no separate setting; the system's DND options are the control
+                                    Text(
+                                        "During Do Not Disturb, the island follows your Do Not Disturb settings.",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            },
                             leadingContent = {
                                 Icon(AppIcons.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
