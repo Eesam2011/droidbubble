@@ -1462,6 +1462,11 @@ fun SettingsCardItem(
     }
 }
 
+/** C5.4: the value chip's text (formatting unchanged). */
+fun sliderValueText(value: Float, unit: String, signed: Boolean): String =
+    if (signed) DimensionBindings.valueText(value, signed = true)
+    else "${if (unit == "x" || unit == "dp") String.format(Locale.US, "%.1f", value).replace(".0", "") else value.toInt()} $unit"
+
 @Composable
 fun SliderSettingItem(
     label: String,
@@ -1491,20 +1496,13 @@ fun SliderSettingItem(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    text = if (signed) DimensionBindings.valueText(dragValue, signed = true)
-                    else "${if (unit == "x" || unit == "dp") String.format(Locale.US, "%.1f", dragValue).replace(".0", "") else dragValue.toInt()} $unit",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
+            // C5.4: tabular figures and a width measured from the range's ends
+            ValueChip(
+                text = sliderValueText(dragValue, unit, signed),
+                templates = remember(valueRange, unit, signed) {
+                    listOf(sliderValueText(valueRange.start, unit, signed), sliderValueText(valueRange.endInclusive, unit, signed))
+                }
+            )
         }
         Spacer(modifier = Modifier.height(8.dp))
         Slider(
@@ -2683,14 +2681,12 @@ private fun SliderSettingItemPct(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Text(valueText(dragValue), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            }
+            // C5.4: steady chip (tnum, width from the range's ends)
+            ValueChip(
+                text = valueText(dragValue),
+                // Not remembered: the duration's text also depends on the speed
+                templates = listOf(valueText(valueRange.start), valueText(valueRange.endInclusive))
+            )
         }
         Slider(
             value = dragValue,
