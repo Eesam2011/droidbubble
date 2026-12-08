@@ -272,9 +272,10 @@ fun MainScreen(
     LaunchedEffect(settings.showBluetooth) { viewModel.checkPermissions(context) }
 
     // C1.6: a light guided first run on this screen: after each required grant, a snackbar names
-    // the next one; after the last, "The island is ready". ("Show sample" waits for C2.1.)
+    // the next one; after the last, "The island is ready" with "Show sample" (C2.1's preview, 6 s)
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(viewModel) {
+        val effectScope = this
         viewModel.setupEvents.collect { event ->
             when (event) {
                 is SetupEvent.Granted -> {
@@ -285,7 +286,20 @@ fun MainScreen(
                     )
                     if (result == SnackbarResult.ActionPerformed) onAllowPermission(event.next)
                 }
-                SetupEvent.Ready -> snackbarHostState.showSnackbar("The island is ready")
+                SetupEvent.Ready -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = "The island is ready",
+                        actionLabel = "Show sample",
+                        duration = SnackbarDuration.Long
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        effectScope.launch {
+                            com.droidbubble.app.island.LiveActivityTester.showPreview()
+                            kotlinx.coroutines.delay(SHOW_SAMPLE_MS)
+                            com.droidbubble.app.island.LiveActivityTester.clearPreview()
+                        }
+                    }
+                }
             }
         }
     }
@@ -1481,6 +1495,9 @@ fun SettingsCardItem(
 fun sliderValueText(value: Float, unit: String, signed: Boolean): String =
     if (signed) DimensionBindings.valueText(value, signed = true)
     else "${if (unit == "x" || unit == "dp") String.format(Locale.US, "%.1f", value).replace(".0", "") else value.toInt()} $unit"
+
+/** C1.6: how long "Show sample" keeps the preview on the island. */
+const val SHOW_SAMPLE_MS = 6_000L
 
 @Composable
 fun SliderSettingItem(
