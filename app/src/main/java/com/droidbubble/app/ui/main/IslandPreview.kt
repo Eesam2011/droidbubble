@@ -63,9 +63,8 @@ fun IslandPreviewEffect(
                 else -> Unit
             }
         }
+        // A page opened inside a started activity still gets ON_START: addObserver replays it
         owner.lifecycle.addObserver(observer)
-        // Already started when the page opens inside a running activity
-        if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && isRunning && !isOccupied()) doShow()
         onDispose {
             owner.lifecycle.removeObserver(observer)
             doClear()

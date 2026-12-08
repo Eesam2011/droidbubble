@@ -82,8 +82,9 @@ class ActivityPriorityListTest {
     fun handleTouchTargetIsAtLeast48dp() {
         show()
         val b = rule.onNodeWithTag("activity_handle_CALL", useUnmergedTree = true).getBoundsInRoot()
-        assertTrue("width ${b.width}", b.width >= 48.dp)
-        assertTrue("height ${b.height}", b.height >= 48.dp)
+        // DpRect: right - left / bottom - top
+        assertTrue("width ${b.right - b.left}", b.right - b.left >= 48.dp)
+        assertTrue("height ${b.bottom - b.top}", b.bottom - b.top >= 48.dp)
     }
 
     @Test
