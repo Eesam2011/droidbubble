@@ -452,33 +452,31 @@ fun MainScreen(
             // SECTION 2: MASTER ENABLE SWITCH
             item {
                 SettingsCardItem(position = GroupPosition.SINGLE, isActive = settings.isEnabled) {
-                    ListItem(
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        headlineContent = { Text("Enable Island", fontWeight = FontWeight.SemiBold) },
-                        leadingContent = {
-                            Icon(AppIcons.PowerSettingsNew, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = settings.isEnabled,
-                                onCheckedChange = { enabled ->
-                                    viewModel.toggleEnabled(context, enabled)
-                                },
-                                modifier = Modifier.testTag(MainScreenTestTags.ENABLE_SWITCH)
-                            )
+                    Column {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Enable Island", fontWeight = FontWeight.SemiBold) },
+                            leadingContent = {
+                                Icon(AppIcons.PowerSettingsNew, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            },
+                            trailingContent = {
+                                Switch(
+                                    checked = settings.isEnabled,
+                                    onCheckedChange = { enabled ->
+                                        viewModel.toggleEnabled(context, enabled)
+                                    },
+                                    modifier = Modifier.testTag(MainScreenTestTags.ENABLE_SWITCH)
+                                )
+                            }
+                        )
+                        // C4.2: "Paused until 15:40" with Resume; C4.3: add the Quick Settings tile
+                        // (Android 13+). Inside the card, so nothing adds a gap when neither shows.
+                        val pausedText = rememberPausedLine(settings)
+                        if (pausedText != null) {
+                            PausedRow(text = pausedText, onResume = { viewModel.resumePause(context) })
                         }
-                    )
-                }
-            }
-
-            // C4.2: "Paused until 15:40" with Resume; C4.3: add the Quick Settings tile (Android 13+)
-            item {
-                val pausedText = rememberPausedLine(settings)
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    if (pausedText != null) {
-                        PausedRow(text = pausedText, onResume = { viewModel.resumePause(context) })
+                        AddTileButton(modifier = Modifier.padding(bottom = 4.dp))
                     }
-                    AddTileButton()
                 }
             }
 
@@ -641,52 +639,54 @@ fun MainScreen(
                 )
             }
 
+            // Priority Apps and (C5.2) which apps may show on the island: one group
             item {
-                SettingsCardItem(position = GroupPosition.TOP, isActive = settings.priorityApps.isNotEmpty()) {
-                    ListItem(
-                        modifier = Modifier.clickable {
-                            viewModel.loadInstalledApps(context)
-                            showPriorityAppsSheet = true
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        headlineContent = { Text("Priority App Notifications", fontWeight = FontWeight.SemiBold) },
-                        supportingContent = {
-                            Text(
-                                if (settings.priorityApps.isEmpty()) {
-                                    "Pick apps whose notifications show in the main pill instead of next to it"
-                                } else {
-                                    "${settings.priorityApps.size} app${if (settings.priorityApps.size == 1) "" else "s"} selected"
-                                }
-                            )
-                        },
-                        leadingContent = {
-                            Icon(AppIcons.Star, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        },
-                        trailingContent = {
-                            Icon(AppIcons.KeyboardArrowRight, contentDescription = null)
-                        }
-                    )
-                }
-            }
-
-            // C5.2: which apps may show on the island (the filter applies to posted notifications)
-            item {
-                SettingsCardItem(position = GroupPosition.BOTTOM, isActive = settings.blockedPackages.isNotEmpty()) {
-                    ListItem(
-                        modifier = Modifier.clickable {
-                            viewModel.loadInstalledApps(context)
-                            showAppFilterSheet = true
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        headlineContent = { Text("Apps on the island", fontWeight = FontWeight.SemiBold) },
-                        supportingContent = { Text(appFilterSummary(settings.blockedPackages)) },
-                        leadingContent = {
-                            Icon(AppIcons.Apps, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        },
-                        trailingContent = {
-                            Icon(AppIcons.KeyboardArrowRight, contentDescription = null)
-                        }
-                    )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    SettingsCardItem(position = GroupPosition.TOP, isActive = settings.priorityApps.isNotEmpty()) {
+                        ListItem(
+                            modifier = Modifier.clickable {
+                                viewModel.loadInstalledApps(context)
+                                showPriorityAppsSheet = true
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Priority App Notifications", fontWeight = FontWeight.SemiBold) },
+                            supportingContent = {
+                                Text(
+                                    if (settings.priorityApps.isEmpty()) {
+                                        "Pick apps whose notifications show in the main pill instead of next to it"
+                                    } else {
+                                        "${settings.priorityApps.size} app${if (settings.priorityApps.size == 1) "" else "s"} selected"
+                                    }
+                                )
+                            },
+                            leadingContent = {
+                                Icon(AppIcons.Star, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            },
+                            trailingContent = {
+                                Icon(AppIcons.KeyboardArrowRight, contentDescription = null)
+                            }
+                        )
+                    }
+                    SettingsCardItem(position = GroupPosition.BOTTOM, isActive = settings.blockedPackages.isNotEmpty()) {
+                        ListItem(
+                            modifier = Modifier.clickable {
+                                viewModel.loadInstalledApps(context)
+                                showAppFilterSheet = true
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Apps on the island", fontWeight = FontWeight.SemiBold) },
+                            supportingContent = { Text(appFilterSummary(settings.blockedPackages)) },
+                            leadingContent = {
+                                Icon(AppIcons.Apps, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            },
+                            trailingContent = {
+                                Icon(AppIcons.KeyboardArrowRight, contentDescription = null)
+                            }
+                        )
+                    }
                 }
             }
 
@@ -2512,9 +2512,32 @@ private fun CrashReportItem() {
 
 
 /**
- * D5.2: the user's four motion curves by feel. Duration and Bounce are what's stored (D5.1); the
- * preview plots the spring the island runs (speed² included) and prints its settle time and
- * overshoot. The sliders move the preview live and write once, when the drag ends.
+ * The island's duration as one slider: [expand] becomes the new expand duration and the other
+ * three motions scale with it, so their proportions (collapse quicker than expand) stay.
+ */
+fun IslandSettings.withDuration(expand: Float): IslandSettings {
+    val min = com.droidbubble.app.model.CurveMigration.MIN_DURATION
+    val max = com.droidbubble.app.model.CurveMigration.MAX_DURATION
+    val k = if (expandDuration > 0f) expand / expandDuration else 1f
+    fun scaled(d: Float) = ((d * k).coerceIn(min, max) * 100f).roundToInt() / 100f
+    return copy(
+        expandDuration = scaled(expandDuration),
+        collapseDuration = scaled(collapseDuration),
+        appearDuration = scaled(appearDuration),
+        splitDuration = scaled(splitDuration),
+    )
+}
+
+/** The island's bounce, one value for all four motions (expand, collapse, appear, split). */
+fun IslandSettings.withBounce(bounce: Float): IslandSettings {
+    val b = (bounce * 100f).roundToInt() / 100f
+    return copy(expandBounce = b, collapseBounce = b, appearBounce = b, splitBounce = b)
+}
+
+/**
+ * The island's motion, kept simple: a style (Calm / Droid / Lively), one Duration and one Bounce
+ * slider for every motion, and "Try on island". Speed is the Animation Speed slider on Dimensions. Curves stored by
+ * the earlier per-motion editor still work; they read "Custom" until a style is picked.
  */
 @Composable
 fun AnimationCurveEditor(
@@ -2522,53 +2545,35 @@ fun AnimationCurveEditor(
     onUpdateSettings: ((IslandSettings) -> IslandSettings) -> Unit,
     islandRunning: Boolean = true
 ) {
-    val targets = CurveTarget.entries
-    var selected by remember { mutableStateOf(CurveTarget.EXPAND) }
-    val curve = selected.curveOf(settings)
-    val isDefault = curve == selected.droid
-    val speed = islandSpeed(settings)
-    val speedText = String.format(Locale.US, "%.1f", speed).removeSuffix(".0")
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val travelDp = selected.travelDp(settings, screenWidthDp)
+    val preset = com.droidbubble.app.model.MotionPreset.detect(settings)
     val reduced = com.droidbubble.app.island.motion.rememberMotionTier(settings.reduceMotion) ==
         com.droidbubble.app.island.motion.MotionTier.REDUCED
-    val view = LocalView.current
-    // D5.3: the preset the eight stored fields equal exactly; null shows "Custom"
-    val preset = com.droidbubble.app.model.MotionPreset.detect(settings)
     val scope = rememberCoroutineScope()
     var tryJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-
-    // What the sliders show while a finger is on them; the stored curve otherwise
-    var liveDuration by remember(selected, curve.duration) { mutableFloatStateOf(curve.duration) }
-    var liveBounce by remember(selected, curve.bounce) { mutableFloatStateOf(curve.bounce) }
-    val readout = remember(liveDuration, liveBounce, speed, travelDp) {
-        SpringReadout.of(liveDuration, liveBounce, speed, travelDp)
-    }
-
-    fun setCurve(c: com.droidbubble.app.model.Curve) {
-        val target = selected
-        onUpdateSettings { target.withCurve(it, c) }
-    }
-    fun round2(v: Float) = (v * 100f).roundToInt() / 100f
-
     SettingsCardItem(position = GroupPosition.SINGLE) {
         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(AppIcons.Animation, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(16.dp))
-                Text("Animation Curves", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                TextButton(onClick = { setCurve(selected.droid) }, enabled = !isDefault) {
-                    Icon(AppIcons.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Reset")
+                Text("Animations", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                TextButton(
+                    onClick = {
+                        val previous = tryJob
+                        tryJob = scope.launch {
+                            previous?.cancelAndJoin()
+                            tryMotionOnIsland()
+                        }
+                    },
+                    enabled = islandRunning
+                ) {
+                    Text("Try on island")
                 }
             }
-            Spacer(Modifier.height(10.dp))
-
-            // D5.3: Calm / Droid / Lively set all four curves at once; any manual edit reads Custom
+            Spacer(Modifier.height(8.dp))
+            // D5.3: Calm / Droid / Lively set every curve at once
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2582,186 +2587,36 @@ fun AnimationCurveEditor(
                     )
                 }
                 if (preset == null) {
-                    // Not a button: it only says the curves match no preset
-                    FilterChip(
-                        selected = true,
-                        onClick = {},
-                        label = { Text("Custom", fontWeight = FontWeight.Medium) }
-                    )
+                    // Not a button: it only says the curves match no style
+                    FilterChip(selected = true, onClick = {}, label = { Text("Custom", fontWeight = FontWeight.Medium) })
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End) {
-                TextButton(
-                    onClick = {
-                        val previous = tryJob
-                        tryJob = scope.launch {
-                            previous?.cancelAndJoin()
-                            tryMotionOnIsland()
-                        }
-                    },
-                    enabled = islandRunning,
-                    contentPadding = PaddingValues(horizontal = 8.dp)
-                ) {
-                    Text("Try on island")
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-
-            // Expand / Collapse / Appear / Split, matching the screen record & live progress cards.
-            // The selected one changes only its color and fill, so no label changes width.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                targets.forEachIndexed { i, target ->
-                    val isSelected = selected == target
-                    val shape = when (i) {
-                        0 -> RoundedCornerShape(
-                            topStart = 14.dp,
-                            bottomStart = 14.dp,
-                            topEnd = 4.dp,
-                            bottomEnd = 4.dp
-                        )
-                        targets.size - 1 -> RoundedCornerShape(
-                            topStart = 4.dp,
-                            bottomStart = 4.dp,
-                            topEnd = 14.dp,
-                            bottomEnd = 14.dp
-                        )
-                        else -> RoundedCornerShape(4.dp)
-                    }
-
-                    FilledTonalButton(
-                        onClick = { selected = target },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(38.dp),
-                        shape = shape,
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
-                            contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    ) {
-                        Text(
-                            text = target.label,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-
             if (reduced) {
+                Spacer(Modifier.height(8.dp))
                 Text(
                     "Reduced motion is on, so the island uses gentle fades",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .padding(horizontal = 20.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f))
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                    modifier = Modifier.padding(horizontal = 20.dp)
                 )
-                Spacer(Modifier.height(10.dp))
             }
-
-            val lineColor = MaterialTheme.colorScheme.primary
-            val guideColor = MaterialTheme.colorScheme.outlineVariant
-            val plotSeconds = readout.plotSeconds
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 20.dp)
-                    .fillMaxWidth()
-                    .height(120.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f))
-            ) {
-                androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
-                    val padX = 14.dp.toPx()
-                    val padY = 22.dp.toPx()
-                    val w = size.width - padX * 2
-                    val h = size.height - padY * 2
-                    val maxV = 1.5f
-                    val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 10f))
-                    val targetY = padY + h * (1f - 1f / maxV)
-                    drawLine(guideColor, androidx.compose.ui.geometry.Offset(padX, targetY), androidx.compose.ui.geometry.Offset(padX + w, targetY), strokeWidth = 1.5f, pathEffect = dash)
-                    val baseY = padY + h
-                    drawLine(guideColor, androidx.compose.ui.geometry.Offset(padX, baseY), androidx.compose.ui.geometry.Offset(padX + w, baseY), strokeWidth = 1.5f)
-                    val path = androidx.compose.ui.graphics.Path()
-                    val n = 80
-                    for (i in 0..n) {
-                        val tt = i / n.toFloat()
-                        val v = readout.step(tt * plotSeconds).toFloat().coerceIn(0f, maxV)
-                        val x = padX + w * tt
-                        val y = padY + h * (1f - v / maxV)
-                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                    }
-                    drawPath(
-                        path, lineColor,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(
-                            width = 3.dp.toPx(),
-                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                            join = androidx.compose.ui.graphics.StrokeJoin.Round
-                        )
-                    )
-                }
-            }
-            // The time axis, in seconds, under the plot's ends and middle
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 34.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                listOf(0.0, plotSeconds / 2.0, plotSeconds).forEach { t ->
-                    Text(
-                        if (t == 0.0) "0 s" else String.format(Locale.US, "%.2f s", t),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Text(
-                buildString {
-                    append(String.format(Locale.US, "Settles in %.2f s", readout.settleSeconds))
-                    append(" · ")
-                    if (readout.overshootDp < 0.05) append("no overshoot")
-                    else append(String.format(Locale.US, "overshoot %.1f dp", readout.overshootDp))
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
-            )
-
+            Spacer(Modifier.height(4.dp))
+            val speed = islandSpeed(settings)
             SliderSettingItemPct(
                 label = "Duration",
-                valueText = { d -> String.format(Locale.US, "%.2f s at %s× speed", d / speed, speedText) },
-                spokenValue = { d -> String.format(Locale.US, "%.2f seconds at current speed", d / speed) },
-                value = curve.duration,
+                valueText = { d -> String.format(Locale.US, "%.2f s", d / speed) },
+                spokenValue = { d -> String.format(Locale.US, "%.2f seconds", d / speed) },
+                value = settings.expandDuration,
                 valueRange = com.droidbubble.app.model.CurveMigration.MIN_DURATION..com.droidbubble.app.model.CurveMigration.MAX_DURATION,
-                onValueChange = { liveDuration = it },
-                onCommit = { d -> setCurve(com.droidbubble.app.model.Curve(round2(d), curve.bounce)) }
+                onCommit = { d -> onUpdateSettings { it.withDuration(d) } }
             )
             SliderSettingItemPct(
                 label = "Bounce",
                 valueText = { b -> bounceLabel(b) },
                 spokenValue = { b -> bounceLabel(b) },
-                value = curve.bounce,
-                valueRange = com.droidbubble.app.model.CurveMigration.MIN_BOUNCE..com.droidbubble.app.model.CurveMigration.MAX_BOUNCE,
-                onValueChange = { b ->
-                    // A tick when the finger crosses the 0.4 soft cap
-                    if ((liveBounce < BOUNCE_SOFT_CAP) != (b < BOUNCE_SOFT_CAP)) {
-                        if (settings.hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    }
-                    liveBounce = b
-                },
-                onCommit = { b -> setCurve(com.droidbubble.app.model.Curve(curve.duration, round2(b))) }
+                value = settings.expandBounce.coerceIn(0f, com.droidbubble.app.model.CurveMigration.MAX_BOUNCE),
+                valueRange = 0f..com.droidbubble.app.model.CurveMigration.MAX_BOUNCE,
+                onCommit = { b -> onUpdateSettings { it.withBounce(b) } }
             )
         }
     }
@@ -2787,9 +2642,6 @@ private suspend fun tryMotionOnIsland() {
         }
     }
 }
-
-/** Bounce above this is more than the island's own curves use (research 03's soft cap). */
-private const val BOUNCE_SOFT_CAP = 0.4f
 
 @Composable
 private fun SliderSettingItemPct(
