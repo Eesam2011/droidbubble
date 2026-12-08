@@ -64,6 +64,8 @@ class SpokenAlerts(
         // Marked spoken first, so an alert isn't spoken late if TalkBack turns off while it's up
         lastSpokenKey = key
         if (screenReaderOn()) return
+        // C4.4: Do Not Disturb hides this one's pop-in, so it stays quiet too
+        if (!com.droidbubble.app.island.IslandStateManager.dndDecisionFor(n).allowSoundAndSpeech) return
         val audio = context.getSystemService(AudioManager::class.java)
         if (audio != null && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
         speakOverride?.let { it(phrase); return }

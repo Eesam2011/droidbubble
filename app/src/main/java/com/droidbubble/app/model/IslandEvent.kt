@@ -105,6 +105,10 @@ data class NotificationInfo(
     val navigation: com.droidbubble.app.island.activity.adapters.NavigationParser.Navigation? = null,
     // A8.1: the notification channel, for "Pin as activity" (packageName|channelId)
     val channelId: String? = null,
+    // C4.4: from the ranking: does it pass the Do Not Disturb filter, and which visual effects the
+    // system suppresses for it (NotificationManager.Policy.SUPPRESSED_EFFECT_*; 0 = none reported)
+    val dndMatches: Boolean = true,
+    val dndSuppressedEffects: Int = 0,
 ) {
     val hasProgress: Boolean
         get() = maxProgress > 0 || isIndeterminate || (progress >= 0 && maxProgress > 0)

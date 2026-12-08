@@ -310,7 +310,7 @@ The fastest visible wins are B2 (touch pass-through), M1.3 and M1.4 (one-body mo
 | C4.1 | Pause model | todo |
 | C4.2 | Pause surfaces | todo |
 | C4.3 | Quick Settings tile | todo |
-| C4.4 | DND awareness | todo |
+| C4.4 | DND awareness | done, minus the copy line (DndPolicy.decide: DND off or a matching notification allows everything; otherwise PEEK suppressed (or no effects reported) means no pop-in, auto-expand or speech, and STATUS_BAR hides it unless it's an ongoing live activity; the listener copies matchesInterruptionFilter and suppressedVisualEffects onto NotificationInfo; IslandStateManager reads A7.6's SystemSignals.dnd; a blocked caller or alarm shows compact only; SpokenAlerts stays quiet; haptics not gated (the nudge also drives the pulse); DndPolicyTest, DndStateTest; check later on the phone: DND with 'Don't pop notifications on screen') |
 | C5.1 | (optional) Split MainScreen.kt into files | todo |
 | C5.2 | Per-app filter reachable | done (row 'Apps on the island' under Priority Apps: 'All apps' / '<n> apps hidden', loads the app list then opens the sheet; AppFilterSheetContent in its own file: title, the honest one-line explanation, loading spinner, switches read settings.blockedPackages (not the AppItem snapshot) with 'Show <app> on the island', hidden apps first; toggleAppBlocked reads the stored set inside the write; AppFilterSheetTest; check later on the phone: hiding an app hides its next notification) |
 | C5.3 | Quieter update row | todo |

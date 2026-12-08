@@ -435,6 +435,23 @@ object IslandStateManager {
     @Volatile
     var touchExplorationOn: Boolean = false
 
+    /**
+     * C4.4: Do Not Disturb is on (any filter but "all"). Reads the A7.6 flow; tests replace it.
+     */
+    @Volatile
+    var dndActiveProvider: () -> Boolean = {
+        val level = com.droidbubble.app.sources.SystemSignals.dnd.value
+        level != null && level != com.droidbubble.app.sources.DndLevel.Off
+    }
+
+    /** C4.4: what Do Not Disturb lets the island do with [n]. */
+    fun dndDecisionFor(n: NotificationInfo): DndDecision = DndPolicy.decide(
+        dndActive = dndActiveProvider(),
+        matches = n.dndMatches,
+        suppressedEffects = n.dndSuppressedEffects,
+        isOngoingLive = n.isLiveActivity && !n.isRingingOrAlert,
+    )
+
     /** D2.2: the open card is a peek: it recedes after [IslandTimings.peek] unless touched. */
     private val _isPeeking = MutableStateFlow(false)
     val isPeeking: StateFlow<Boolean> = _isPeeking.asStateFlow()
@@ -800,6 +817,9 @@ object IslandStateManager {
         )
         // B11.3: a kind paused by safe mode is refused here too (the listener drops it first)
         if (notification != null && safeModeFilter?.invoke(notification) == true) return
+        // C4.4: Do Not Disturb says this one shouldn't show at all (status-bar icons hidden)
+        val dnd = if (notification != null) dndDecisionFor(notification) else DndDecision.AllowAll
+        if (notification != null && !dnd.showCompact) return
         val wasRinging = isIncomingCallRinging
         // Plain downloads go to the progress card; rides, deliveries and Android 16 live updates
         // keep their own live-activity design even though they carry a progress bar
@@ -832,7 +852,8 @@ object IslandStateManager {
         if (notification != null && notification.isIncomingCall && (isNewNotification || previous?.isIncomingCall != true)) {
             _iconSignals.update { it.copy(ringStart = it.ringStart + 1) }
             restoreIsland()
-            expand(IslandPriority.POP_NOTIFICATION)
+            // C4.4: a caller DND blocks shows in the pill only
+            if (dnd.allowAutoExpand) expand(IslandPriority.POP_NOTIFICATION)
         }
         // Answered (the ringing card's key, now an ongoing call): the open call card folds back to
         // the pill, which shows the green timer and wave
@@ -845,7 +866,7 @@ object IslandStateManager {
         if (notification != null && notification.isAlert && (isNewNotification || previous?.isAlert != true)) {
             _iconSignals.update { it.copy(alertStart = it.alertStart + 1) }
             restoreIsland()
-            expand(IslandPriority.POP_NOTIFICATION)
+            if (dnd.allowAutoExpand) expand(IslandPriority.POP_NOTIFICATION)
         }
         if (notification == null) {
             _isPopInActive.value = false
@@ -858,12 +879,12 @@ object IslandStateManager {
             }
         } else if (isNewNotification) {
             restoreIsland()
-            triggerPopIn()
+            if (dnd.allowPopIn) triggerPopIn()
             scheduleAutoDismiss(notification)
             // D2.2: a new message peeks open into its card, then recedes (see the auto-collapse
             // loop in the shell); a touch keeps it open
             val now = nowMs()
-            if (peekBanners && PeekPolicy.shouldPeek(
+            if (peekBanners && dnd.allowAutoExpand && PeekPolicy.shouldPeek(
                     notification, isNew = true, nowMs = now, lastPeekMs = lastPeekByPackage[notification.packageName],
                     locked = _isDeviceLocked.value, touchExploration = touchExplorationOn, expanded = _isExpanded.value,
                 )
@@ -1086,6 +1107,7 @@ object IslandStateManager {
         timings = IslandTimings.Unscaled
         peekBanners = false
         touchExplorationOn = false
+        dndActiveProvider = { false }
         _isPeeking.value = false
         lastPeekByPackage.clear()
         pulseDetector.reset()

@@ -110,6 +110,16 @@ class NotificationReceiverService : NotificationListenerService() {
         ranking.channel?.lockscreenVisibility to ranking.lockscreenVisibilityOverride
     }.getOrDefault(null to null)
 
+    /**
+     * C4.4: whether the notification passes the Do Not Disturb filter, and the visual effects the
+     * system suppresses for it. Main thread. Null when there is no ranking (tests, early posts).
+     */
+    private fun dndFields(key: String): Pair<Boolean, Int>? = runCatching {
+        val ranking = Ranking()
+        if (currentRanking?.getRanking(key, ranking) != true) return@runCatching null
+        ranking.matchesInterruptionFilter() to ranking.suppressedVisualEffects
+    }.getOrNull()
+
     private var mediaSessionManager: MediaSessionManager? = null
     private var activeMediaController: MediaController? = null
     private val controllerCallbacks = mutableMapOf<MediaController, MediaController.Callback>()
@@ -1370,14 +1380,18 @@ class NotificationReceiverService : NotificationListenerService() {
             ParseResult.Drop -> IslandStateManager.removeNotification(sbn.key)
             ParseResult.Ignore -> Unit
             is ParseResult.Post -> {
+                // C4.4: what Do Not Disturb says about this one, read now on main from the ranking
+                val dnd = dndFields(sbn.key)
+                val info = if (dnd == null) result.info
+                else result.info.copy(dndMatches = dnd.first, dndSuppressedEffects = dnd.second)
                 // Same key switching between progress and alert (download -> "Download complete")
                 // Live updates / rides keep their own card even with a progress bar
-                if (result.hasProgress && result.info.kind == com.droidbubble.app.island.LiveActivityKind.NONE) {
+                if (result.hasProgress && info.kind == com.droidbubble.app.island.LiveActivityKind.NONE) {
                     if (IslandStateManager.activeNotification.value?.key == sbn.key) IslandStateManager.removeNotification(sbn.key)
-                    IslandStateManager.updateProgress(result.info)
+                    IslandStateManager.updateProgress(info)
                 } else {
                     if (IslandStateManager.activeProgress.value?.key == sbn.key) IslandStateManager.updateProgress(null)
-                    IslandStateManager.updateNotification(result.info)
+                    IslandStateManager.updateNotification(info)
                 }
             }
         }
