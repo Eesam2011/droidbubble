@@ -453,110 +453,6 @@ fun MainScreen(
                 }
             }
 
-            // UPDATE BUTTON: Shaped like a list component in bright accent color
-            item {
-                val isDownloading = updateState is MainScreenViewModel.UpdateState.Downloading
-                val isChecking = updateState is MainScreenViewModel.UpdateState.Checking
-                val isAvailable = updateState is MainScreenViewModel.UpdateState.Available
-
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(28.dp))
-                        .clickable(enabled = !isDownloading && !isChecking) {
-                            if (isAvailable) {
-                                viewModel.openUpdateSheet()
-                            } else {
-                                viewModel.checkForUpdates(context)
-                            }
-                        },
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shadowElevation = 2.dp
-                ) {
-                    ListItem(
-                        colors = ListItemDefaults.colors(
-                            containerColor = Color.Transparent,
-                            headlineColor = MaterialTheme.colorScheme.onPrimary,
-                            leadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                            trailingIconColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        headlineContent = {
-                            Text(
-                                text = when (updateState) {
-                                    is MainScreenViewModel.UpdateState.Checking -> "Checking for updates..."
-                                    is MainScreenViewModel.UpdateState.UpToDate -> "Up to date"
-                                    is MainScreenViewModel.UpdateState.Available -> {
-                                        val rel = (updateState as MainScreenViewModel.UpdateState.Available).release
-                                        "Update available (${rel.version})"
-                                    }
-                                    is MainScreenViewModel.UpdateState.Downloading -> {
-                                        val p = ((updateState as MainScreenViewModel.UpdateState.Downloading).progress * 100).roundToInt()
-                                        "Downloading update ($p%)..."
-                                    }
-                                    is MainScreenViewModel.UpdateState.Error -> "Check for Updates"
-                                    else -> "Check for Updates"
-                                },
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
-                            )
-                        },
-                        leadingContent = {
-                            when (updateState) {
-                                is MainScreenViewModel.UpdateState.Checking -> {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(24.dp),
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                        strokeWidth = 2.5.dp
-                                    )
-                                }
-                                is MainScreenViewModel.UpdateState.UpToDate -> {
-                                    Icon(
-                                        imageVector = AppIcons.CheckCircle,
-                                        contentDescription = "Up to date",
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                                is MainScreenViewModel.UpdateState.Available -> {
-                                    Icon(
-                                        imageVector = AppIcons.SystemUpdate,
-                                        contentDescription = "Update Available",
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                                else -> {
-                                    Icon(
-                                        imageVector = AppIcons.Refresh,
-                                        contentDescription = "Check for Updates",
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                            }
-                        },
-                        trailingContent = {
-                            if (updateState is MainScreenViewModel.UpdateState.Available) {
-                                val rel = (updateState as MainScreenViewModel.UpdateState.Available).release
-                                if (rel.isBeta) {
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.22f)
-                                    ) {
-                                        Text(
-                                            text = "BETA",
-                                            color = MaterialTheme.colorScheme.onPrimary,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    )
-                }
-            }
-
             // TABS: ISLAND DIMENSIONS & APPEARANCE
             item {
                 Column(
@@ -1042,6 +938,16 @@ fun MainScreen(
                         }
                     )
                 }
+            }
+            // C5.3: a quiet "App updates" row at the end of the list (was an always-primary banner)
+            item {
+                val currentVersion = remember { com.droidbubble.app.util.UpdateManager.getCurrentVersion(context) }
+                UpdateRow(
+                    state = updateState,
+                    currentVersion = currentVersion,
+                    onCheck = { viewModel.checkForUpdates(context) },
+                    onOpen = { viewModel.openUpdateSheet() }
+                )
             }
             // F5.4: the envelope window trial (decision D7), in debug builds only
             if (com.droidbubble.app.BuildConfig.DEBUG) {
