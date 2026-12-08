@@ -884,7 +884,7 @@ fun MainScreen(
             }
 
             item {
-                SettingsCardItem(position = GroupPosition.SINGLE, isActive = settings.priorityApps.isNotEmpty()) {
+                SettingsCardItem(position = GroupPosition.TOP, isActive = settings.priorityApps.isNotEmpty()) {
                     ListItem(
                         modifier = Modifier.clickable {
                             viewModel.loadInstalledApps(context)
@@ -903,6 +903,27 @@ fun MainScreen(
                         },
                         leadingContent = {
                             Icon(AppIcons.Star, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        },
+                        trailingContent = {
+                            Icon(AppIcons.KeyboardArrowRight, contentDescription = null)
+                        }
+                    )
+                }
+            }
+
+            // C5.2: which apps may show on the island (the filter applies to posted notifications)
+            item {
+                SettingsCardItem(position = GroupPosition.BOTTOM, isActive = settings.blockedPackages.isNotEmpty()) {
+                    ListItem(
+                        modifier = Modifier.clickable {
+                            viewModel.loadInstalledApps(context)
+                            showAppFilterSheet = true
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        headlineContent = { Text("Apps on the island", fontWeight = FontWeight.SemiBold) },
+                        supportingContent = { Text(appFilterSummary(settings.blockedPackages)) },
+                        leadingContent = {
+                            Icon(AppIcons.Apps, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         },
                         trailingContent = {
                             Icon(AppIcons.KeyboardArrowRight, contentDescription = null)
@@ -1042,84 +1063,21 @@ fun MainScreen(
     }
 }
 
-    // App Filter Modal Bottom Sheet
+    // C5.2: the per-app filter ("Apps on the island")
     if (showAppFilterSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val coroutineScope = rememberCoroutineScope()
-
         ModalBottomSheet(
             onDismissRequest = { showAppFilterSheet = false },
             sheetState = sheetState
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-            ) {
-                Text(
-                    text = "Per-App Notification Filter",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                OutlinedTextField(
-                    value = appFilterQuery,
-                    onValueChange = { appFilterQuery = it },
-                    placeholder = { Text("Search installed apps...") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    singleLine = true
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                val filteredApps = remember(installedApps, appFilterQuery) {
-                    if (appFilterQuery.isBlank()) installedApps
-                    else installedApps.filter {
-                        it.appName.contains(appFilterQuery, ignoreCase = true) ||
-                                it.packageName.contains(appFilterQuery, ignoreCase = true)
-                    }
-                }
-
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(400.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    items(filteredApps, key = { it.packageName }) { app ->
-                        ListItem(
-                            headlineContent = { Text(app.appName, fontWeight = FontWeight.Medium) },
-                            leadingContent = {
-                                if (app.icon != null) {
-                                    val bitmap = remember(app.icon) { app.icon.toBitmap(96, 96) }
-                                    Image(
-                                        bitmap = bitmap.asImageBitmap(),
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                    )
-                                } else {
-                                    Icon(AppIcons.Apps, contentDescription = null, modifier = Modifier.size(36.dp))
-                                }
-                            },
-                            trailingContent = {
-                                Switch(
-                                    checked = !app.isBlocked,
-                                    onCheckedChange = {
-                                        viewModel.toggleAppBlocked(app.packageName)
-                                    }
-                                )
-                            }
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-            }
+            AppFilterSheetContent(
+                apps = installedApps,
+                blocked = settings.blockedPackages,
+                isLoading = isLoadingApps,
+                query = appFilterQuery,
+                onQueryChange = { appFilterQuery = it },
+                onToggle = { viewModel.toggleAppBlocked(it) }
+            )
         }
     }
 

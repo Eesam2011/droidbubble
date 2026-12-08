@@ -252,19 +252,17 @@ class MainScreenViewModel(private val repository: SettingsRepository) : ViewMode
         }
     }
 
+    /**
+     * C5.2: hides or shows [packageName] on the island. It reads the stored set inside the write, so
+     * a change made elsewhere is never overwritten; the sheet's switches read the settings, not
+     * [AppItem.isBlocked].
+     */
     fun toggleAppBlocked(packageName: String) {
         viewModelScope.launch {
-            val currentBlocked = settings.value.blockedPackages.toMutableSet()
-            if (currentBlocked.contains(packageName)) {
-                currentBlocked.remove(packageName)
-            } else {
-                currentBlocked.add(packageName)
-            }
-            repository.updateSettings { it.copy(blockedPackages = currentBlocked) }
-            _installedApps.value = _installedApps.value.map { app ->
-                if (app.packageName == packageName) {
-                    app.copy(isBlocked = currentBlocked.contains(packageName))
-                } else app
+            repository.updateSettings { s ->
+                val updated = s.blockedPackages.toMutableSet()
+                if (!updated.add(packageName)) updated.remove(packageName)
+                s.copy(blockedPackages = updated)
             }
         }
     }
