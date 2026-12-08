@@ -77,9 +77,10 @@ fun IslandPreviewEffect(
 fun IslandPreviewHint(text: String, modifier: Modifier = Modifier) {
     SettingsCardItem(position = GroupPosition.SINGLE, modifier = modifier) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+            // The same keylines as a ListItem row: 16 dp padding, 16 dp between icon and text
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Icon(AppIcons.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

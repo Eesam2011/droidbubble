@@ -26,6 +26,9 @@ import com.droidbubble.app.model.IslandSettings
 import com.droidbubble.app.service.IslandPause
 import com.droidbubble.app.service.IslandTileService
 
+/** Where a ListItem's headline starts when it has a leading icon (M3: 16 + 24 + 16 dp). */
+val LIST_TEXT_KEYLINE = 56.dp
+
 /** C4.2: the master switch row's supporting text while paused, or null. */
 fun pausedLine(settings: IslandSettings, now: Long, timeText: (Long) -> String): String? =
     if (settings.isEnabled && settings.isPaused(now)) "Paused until ${timeText(settings.pausedUntilEpochMs)}" else null
@@ -34,7 +37,8 @@ fun pausedLine(settings: IslandSettings, now: Long, timeText: (Long) -> String):
 @Composable
 fun PausedRow(text: String, onResume: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+        // Lined up with the ListItem headline above it: 16 dp padding + 24 dp icon + 16 dp gap
+        modifier = modifier.fillMaxWidth().padding(start = LIST_TEXT_KEYLINE, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -80,7 +84,8 @@ fun AddTileButton(modifier: Modifier = Modifier) {
                 }
             }
         },
-        modifier = modifier.padding(start = 4.dp)
+        // The text lines up with the headline (TextButton pads its label by 12 dp)
+        modifier = modifier.padding(start = LIST_TEXT_KEYLINE - 12.dp)
     ) { Text("Add Quick Settings tile") }
 }
 
