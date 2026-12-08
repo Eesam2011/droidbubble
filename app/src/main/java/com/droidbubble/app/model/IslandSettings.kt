@@ -112,7 +112,15 @@ data class IslandSettings(
     val swipeResistance: Boolean = true,
     /** C1.2: optional setup items the user chose "Not now" for. Required items are never in here. */
     val skippedPermissions: Set<String> = emptySet(),
+    /**
+     * C4.1: the island is paused (no overlay) until this time, in epoch milliseconds. 0 = not paused.
+     * Separate from the in-memory hide/minimize in IslandStateManager, which a new notification undoes.
+     */
+    val pausedUntilEpochMs: Long = 0L,
 ) {
+    /** True while a timed pause is still running at [now]. */
+    fun isPaused(now: Long): Boolean = pausedUntilEpochMs > now
+
     val isNotch: Boolean get() = islandStyle == STYLE_NOTCH
 
     /** The window the open card gets (F5.4). [ExpandWindowStrategy.MATCH_PARENT] unless the trial is on. */

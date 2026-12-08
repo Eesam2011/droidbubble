@@ -107,6 +107,11 @@ class IslandOverlayService : Service() {
         const val ACTION_STOP = "com.droidbubble.app.STOP_OVERLAY"
         /** B11.3: the "Resume" action of the safe-mode notification. */
         const val ACTION_SAFE_MODE_RESUME = "com.droidbubble.app.SAFE_MODE_RESUME"
+        /** C4.2: the notification's "Pause for 1 hour" and "Resume" actions (explicit PendingIntents, service not exported). */
+        const val ACTION_PAUSE = "com.droidbubble.app.PAUSE_ISLAND"
+        const val ACTION_RESUME = "com.droidbubble.app.RESUME_ISLAND"
+        private const val REQUEST_PAUSE = 2
+        private const val REQUEST_RESUME = 3
         const val CHANNEL_UPDATES_ID = "droidbubble_app_updates"
         const val UPDATE_NOTIFICATION_ID = 2002
 
@@ -258,6 +263,8 @@ class IslandOverlayService : Service() {
                 val km = context?.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
                 val locked = com.droidbubble.app.island.activity.privacy.LockStateMachine.next(IslandStateManager.isDeviceLocked.value, com.droidbubble.app.island.activity.privacy.LockStateMachine.Event.SCREEN_ON, km?.isKeyguardLocked)
                 IslandStateManager.setDeviceLocked(locked)
+                // C4.1: a pause that ran out while the screen was off ends now
+                if (settingsReceived) schedulePauseResume(currentSettings)
                 if (km != null && !locked) {
                     IslandStateManager.triggerUnlockEvent()
                 }
@@ -481,6 +488,12 @@ class IslandOverlayService : Service() {
         if (intent?.action == ACTION_SAFE_MODE_RESUME) {
             com.droidbubble.app.util.SafeMode.resume(this)
         }
+        if (intent?.action == ACTION_PAUSE) {
+            serviceScope.launch { IslandPause.pauseFor(this@IslandOverlayService) }
+        }
+        if (intent?.action == ACTION_RESUME) {
+            serviceScope.launch { IslandPause.resume(this@IslandOverlayService) }
+        }
         if (intent?.action == ACTION_STOP) {
             removeOverlay()
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -493,8 +506,11 @@ class IslandOverlayService : Service() {
         if (Settings.canDrawOverlays(this)) {
             // B8.4: the overlay is added by the settings collector once the real settings arrive,
             // so a disabled island or a custom size never shows wrong for a moment
-            if (settingsReceived && composeView == null && currentSettings.isEnabled) initOverlay()
+            if (settingsReceived && composeView == null && currentSettings.isEnabled &&
+                !currentSettings.isPaused(System.currentTimeMillis())) initOverlay()
             startSettingsCollector()
+            // C4.1: delay() stalls in deep sleep, so look at the pause again whenever the service is poked
+            if (settingsReceived) schedulePauseResume(currentSettings)
         } else {
             stopSelf()
         }
@@ -511,6 +527,22 @@ class IslandOverlayService : Service() {
     }
 
     private fun startForegroundService() {
+        val notification = buildServiceNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun buildServiceNotification(): android.app.Notification {
+        val now = System.currentTimeMillis()
+        val pausedUntil = if (currentSettings.isPaused(now)) currentSettings.pausedUntilEpochMs else 0L
+        postedPausedUntil = pausedUntil
         val openIntent = Intent(this, MainActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(
             this, 0, openIntent, PendingIntent.FLAG_IMMUTABLE
@@ -518,14 +550,28 @@ class IslandOverlayService : Service() {
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_island)
-            .setContentTitle("Droidbubble is active")
-            .setContentText("Dynamic Island is running")
+            .setContentTitle(if (pausedUntil > 0L) "Island paused until ${IslandPause.timeText(this, pausedUntil)}" else "Island is on")
+            .setContentText("Droidbubble is running")
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .setSilent(true)
             .setShowWhen(false)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+        // C4.2: one tap to pause for an hour, or to end the pause
+        if (pausedUntil > 0L) {
+            builder.addAction(0, "Resume", PendingIntent.getService(
+                this, REQUEST_RESUME,
+                Intent(this, IslandOverlayService::class.java).setAction(ACTION_RESUME),
+                PendingIntent.FLAG_IMMUTABLE
+            ))
+        } else {
+            builder.addAction(0, "Pause for 1 hour", PendingIntent.getService(
+                this, REQUEST_PAUSE,
+                Intent(this, IslandOverlayService::class.java).setAction(ACTION_PAUSE),
+                PendingIntent.FLAG_IMMUTABLE
+            ))
+        }
         // B11.3: say what safe mode paused, with a way to undo it at once
         com.droidbubble.app.util.SafeMode.activePause(this, System.currentTimeMillis())?.let { pause ->
             val appName = runCatching {
@@ -542,17 +588,7 @@ class IslandOverlayService : Service() {
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .addAction(0, "Resume", resume)
         }
-        val notification = builder.build()
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+        return builder.build()
     }
 
     // F5.1: the window is changed only through the controller, one update per change
@@ -613,7 +649,8 @@ class IslandOverlayService : Service() {
     fun handleAccessibilityServiceChanged(accessibilityService: IslandAccessibilityService?) {
         if (composeView != null) {
             removeOverlay()
-            if (Settings.canDrawOverlays(this) && currentSettings.isEnabled) {
+            if (Settings.canDrawOverlays(this) && currentSettings.isEnabled &&
+                !currentSettings.isPaused(System.currentTimeMillis())) {
                 initOverlay()
             }
         }
@@ -870,7 +907,10 @@ class IslandOverlayService : Service() {
                 IslandStateManager.dismissMediaOnPause = settings.dismissMediaOnPause
                 IslandStateManager.autoDismissNotifications = settings.autoDismissNotifications
                 IslandStateManager.peekBanners = settings.peekNewMessages
-                if (!settings.isEnabled) {
+                val now = System.currentTimeMillis()
+                schedulePauseResume(settings)
+                repostNotificationIfPauseChanged(now)
+                if (!settings.isEnabled || settings.isPaused(now)) {
                     removeOverlay()
                 } else if (composeView == null) {
                     initOverlay()
@@ -880,6 +920,35 @@ class IslandOverlayService : Service() {
                     updateWindowState(IslandStateManager.isExpanded.value)
                 }
             }
+        }
+    }
+
+    private var pauseResumeJob: kotlinx.coroutines.Job? = null
+    /** The pause end the posted notification shows; 0 = it says "Island is on". */
+    private var postedPausedUntil = 0L
+
+    /**
+     * C4.1: ends the pause when its time comes, or at once if it already has. Called on every settings
+     * change, on screen-on and on start, because delay() doesn't tick in deep sleep.
+     */
+    private fun schedulePauseResume(settings: IslandSettings) {
+        pauseResumeJob?.cancel()
+        pauseResumeJob = null
+        val until = settings.pausedUntilEpochMs
+        if (until <= 0L) return
+        pauseResumeJob = serviceScope.launch {
+            val wait = until - System.currentTimeMillis()
+            if (wait > 0L) delay(wait)
+            IslandPause.resume(this@IslandOverlayService)
+        }
+    }
+
+    /** C4.2: the notification follows the pause (title and action). */
+    private fun repostNotificationIfPauseChanged(now: Long) {
+        val effective = if (currentSettings.isPaused(now)) currentSettings.pausedUntilEpochMs else 0L
+        if (effective == postedPausedUntil) return
+        runCatching {
+            getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, buildServiceNotification())
         }
     }
 
@@ -1283,7 +1352,7 @@ class IslandOverlayService : Service() {
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 setSound(null, null)
-                description = "Keeps Dynamic Island running smoothly"
+                description = "Keeps the Droidbubble island running"
                 setShowBadge(false)
                 enableLights(false)
                 enableVibration(false)

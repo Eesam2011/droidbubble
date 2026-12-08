@@ -23,6 +23,8 @@ class ExportedSurfaceTest {
         "com.droidbubble.app.MainActivity|-",
         "com.droidbubble.app.service.NotificationReceiverService|android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
         "com.droidbubble.app.service.IslandAccessibilityService|android.permission.BIND_ACCESSIBILITY_SERVICE",
+        // Quick Settings tile: only the system can bind it
+        "com.droidbubble.app.service.IslandTileService|android.permission.BIND_QUICK_SETTINGS_TILE",
         // BOOT_COMPLETED is a protected broadcast and onReceive ignores every other action
         "com.droidbubble.app.service.BootReceiver|-",
         // profileinstaller: only the shell (DUMP) can reach it

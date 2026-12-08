@@ -57,4 +57,12 @@ class SettingsRepositoryRoundTripTest {
     fun emptyPreferences_readAsTheDefaults() {
         assertEquals(IslandSettings(), mutablePreferencesOf().toIslandSettings())
     }
+
+    @Test
+    fun pausedUntil_survivesWriteAndRead() {
+        val prefs = mutablePreferencesOf()
+        prefs.write(IslandSettings(pausedUntilEpochMs = 1_700_000_123_456L))
+        assertEquals(1_700_000_123_456L, prefs.toIslandSettings().pausedUntilEpochMs)
+        assertEquals(0L, mutablePreferencesOf().toIslandSettings().pausedUntilEpochMs)
+    }
 }

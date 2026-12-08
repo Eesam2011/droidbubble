@@ -59,6 +59,7 @@ internal object PreferencesKeys {
     val PRIORITY_APPS = stringSetPreferencesKey("priority_apps")
     val PINNED_CHANNELS = stringSetPreferencesKey("pinned_channels")
     val SKIPPED_PERMISSIONS = stringSetPreferencesKey("skipped_permissions")
+    val PAUSED_UNTIL_MS = longPreferencesKey("paused_until_ms")
     val SHOW_WIFI = booleanPreferencesKey("show_wifi")
     val RESTART_ON_BOOT = booleanPreferencesKey("restart_on_boot")
     val BUBBLE_EFFECT_ENABLED = booleanPreferencesKey("bubble_effect_enabled")
@@ -169,6 +170,7 @@ internal fun Preferences.toIslandSettings(): IslandSettings {
         priorityApps = this[PreferencesKeys.PRIORITY_APPS] ?: emptySet(),
         pinnedChannels = this[PreferencesKeys.PINNED_CHANNELS] ?: emptySet(),
         skippedPermissions = this[PreferencesKeys.SKIPPED_PERMISSIONS] ?: emptySet(),
+        pausedUntilEpochMs = this[PreferencesKeys.PAUSED_UNTIL_MS] ?: 0L,
         showWifi = this[PreferencesKeys.SHOW_WIFI] ?: true,
         restartOnBoot = this[PreferencesKeys.RESTART_ON_BOOT] ?: true,
         bubbleEffectEnabled = this[PreferencesKeys.BUBBLE_EFFECT_ENABLED] ?: true,
@@ -235,6 +237,7 @@ internal fun MutablePreferences.write(s: IslandSettings) {
     this[PreferencesKeys.PRIORITY_APPS] = s.priorityApps
     this[PreferencesKeys.PINNED_CHANNELS] = s.pinnedChannels
     this[PreferencesKeys.SKIPPED_PERMISSIONS] = s.skippedPermissions
+    this[PreferencesKeys.PAUSED_UNTIL_MS] = s.pausedUntilEpochMs
     this[PreferencesKeys.SHOW_WIFI] = s.showWifi
     this[PreferencesKeys.RESTART_ON_BOOT] = s.restartOnBoot
     this[PreferencesKeys.BUBBLE_EFFECT_ENABLED] = s.bubbleEffectEnabled

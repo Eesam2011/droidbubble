@@ -60,16 +60,38 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- C4.3: long-pressing the Quick Settings tile opens the app -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
         </activity>
 
-        <!-- Dynamic Island WindowManager Overlay Service -->
+        <!-- Island WindowManager overlay service -->
         <service
             android:name=".service.IslandOverlayService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Floating Dynamic Island UI overlay rendered across all applications" />
+                android:value="Floating island overlay rendered across all applications" />
+        </service>
+
+        <!-- C4.3: Quick Settings tile (only the system can bind it) -->
+        <service
+            android:name=".service.IslandTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_notification_island"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
         </service>
 
         <!-- Notification Listener & Media Interception Service -->
