@@ -218,8 +218,33 @@ object LiveActivityTester {
         IslandStateManager.updateFlashlightState(true, level = 3, maxLevel = 4)
     }
 
+    /** C2.1: the key of the settings pages' preview sample. */
+    const val PREVIEW_KEY = PREFIX + "preview"
+
+    /**
+     * C2.1: the static sample the Dimensions and Appearance pages show while you tune the island.
+     * Our own package is never the foreground app the island hides for, and it isn't a live
+     * activity kind, so it goes through the progress path, gated only by Live Progress (on by
+     * default). No ticker.
+     */
+    fun previewNotification(): NotificationInfo = NotificationInfo(
+        key = PREVIEW_KEY,
+        packageName = "com.droidbubble.app",
+        appName = "Droidbubble",
+        title = "Preview",
+        text = "Adjusting the island",
+        progress = 60,
+        maxProgress = 100,
+        isOngoing = true,
+    )
+
+    fun showPreview() = IslandStateManager.updateProgress(previewNotification())
+
+    fun clearPreview() = remove(PREVIEW_KEY)
+
     /** Removes every test activity from the island (A2.6: "Clear all", stacked ones included). */
     fun clear() {
+        clearPreview()
         tickJob?.cancel()
         tickJob = null
         if (overflowDemoOn) {
