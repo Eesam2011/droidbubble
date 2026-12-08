@@ -136,6 +136,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.droidbubble.app.model.IslandSettings
 import com.droidbubble.app.model.KeylineMode
+import com.droidbubble.app.model.withAppearanceFrom
+import com.droidbubble.app.model.withDefaultAppearance
+import com.droidbubble.app.model.withDefaultDimensions
+import com.droidbubble.app.model.withDimensionsFrom
 import com.droidbubble.app.service.IslandOverlayService
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -1475,6 +1479,9 @@ fun SliderSettingItem(
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int = 0,
     signed: Boolean = false,
+    /** C2.3: with [onReset], a Reset button shows while the value differs from this. */
+    defaultValue: Float? = null,
+    onReset: (() -> Unit)? = null,
     onCommit: (Float) -> Unit
 ) {
     // B8.7: the drag moves a value held here (the label follows it live); the setting is written
@@ -1490,12 +1497,31 @@ fun SliderSettingItem(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                label,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                // C2.3: only while changed. A 24 dp box keeps the row's height; Compose widens its
+                // touch area to the 48 dp minimum
+                if (onReset != null && defaultValue != null && kotlin.math.abs(value - defaultValue) > 0.001f) {
+                    Spacer(Modifier.width(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Reset", onClick = onReset)
+                            .semantics { contentDescription = "Reset $label" }
+                            .testTag("reset_$label"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(AppIcons.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
             // C5.4: tabular figures and a width measured from the range's ends
             ValueChip(
                 text = sliderValueText(dragValue, unit, signed),
@@ -1552,8 +1578,22 @@ fun DimensionsPage(
     val context = LocalContext.current
     val camera = remember { com.droidbubble.app.service.CutoutReader.read(context) }
 
+    // C2.3: page reset with Undo (no confirm dialog)
+    val resetSnackbar = remember { SnackbarHostState() }
+    val resetScope = rememberCoroutineScope()
+    val resetPage: () -> Unit = {
+        val before = settings
+        onUpdateSettings { it.withDefaultDimensions() }
+        resetScope.launch {
+            resetSnackbar.currentSnackbarData?.dismiss()
+            val result = resetSnackbar.showSnackbar("Dimensions reset", actionLabel = "Undo", duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) onUpdateSettings { it.withDimensionsFrom(before) }
+        }
+    }
+
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(resetSnackbar) },
         topBar = {
             TopAppBar(
                 title = { Text("Island Dimensions", fontWeight = FontWeight.Bold) },
@@ -1564,6 +1604,9 @@ fun DimensionsPage(
                             contentDescription = "Back"
                         )
                     }
+                },
+                actions = {
+                    TextButton(onClick = resetPage) { Text("Reset") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
@@ -1623,6 +1666,8 @@ fun DimensionsPage(
                             value = settings.widthDp.toFloat(),
                             unit = "dp",
                             valueRange = 50f..260f,
+                            defaultValue = com.droidbubble.app.model.SliderDefaults.widthDp,
+                            onReset = { onUpdateSettings { s -> s.copy(widthDp = com.droidbubble.app.model.SliderDefaults.widthDp.roundToInt()) } },
                             onCommit = { onUpdateSettings { s -> s.copy(widthDp = it.roundToInt()) } }
                         )
                     }
@@ -1637,6 +1682,10 @@ fun DimensionsPage(
                                 unit = "dp",
                                 valueRange = slider.range,
                                 signed = slider.signed,
+                                defaultValue = DimensionBindings.defaultValue(field, settings, camera),
+                                onReset = {
+                                    onUpdateSettings { s -> DimensionBindings.apply(field, s, camera, DimensionBindings.defaultValue(field, s, camera)) }
+                                },
                                 onCommit = { v -> onUpdateSettings { s -> DimensionBindings.apply(field, s, camera, v) } }
                             )
                         }
@@ -1649,6 +1698,8 @@ fun DimensionsPage(
                             unit = "x",
                             valueRange = 0.8f..1.3f,
                             steps = 5,
+                            defaultValue = com.droidbubble.app.model.SliderDefaults.expandedScale,
+                            onReset = { onUpdateSettings { s -> s.copy(expandedScale = com.droidbubble.app.model.SliderDefaults.expandedScale) } },
                             onCommit = { onUpdateSettings { s -> s.copy(expandedScale = (it * 10).roundToInt() / 10f) } }
                         )
                     }
@@ -1660,6 +1711,8 @@ fun DimensionsPage(
                             unit = "x",
                             valueRange = 0.5f..2.0f,
                             steps = 14,
+                            defaultValue = com.droidbubble.app.model.SliderDefaults.animationSpeed,
+                            onReset = { onUpdateSettings { s -> s.copy(animationSpeed = com.droidbubble.app.model.SliderDefaults.animationSpeed) } },
                             onCommit = { onUpdateSettings { s -> s.copy(animationSpeed = (it * 10).roundToInt() / 10f) } }
                         )
                     }
@@ -1869,8 +1922,22 @@ fun AppearancePage(
 ) {
     BackHandler(onBack = onBack)
 
+    // C2.3: page reset with Undo (no confirm dialog)
+    val resetSnackbar = remember { SnackbarHostState() }
+    val resetScope = rememberCoroutineScope()
+    val resetPage: () -> Unit = {
+        val before = settings
+        onUpdateSettings { it.withDefaultAppearance() }
+        resetScope.launch {
+            resetSnackbar.currentSnackbarData?.dismiss()
+            val result = resetSnackbar.showSnackbar("Appearance reset", actionLabel = "Undo", duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) onUpdateSettings { it.withAppearanceFrom(before) }
+        }
+    }
+
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(resetSnackbar) },
         topBar = {
             TopAppBar(
                 title = { Text("Appearance & Feedback", fontWeight = FontWeight.Bold) },
@@ -1881,6 +1948,9 @@ fun AppearancePage(
                             contentDescription = "Back"
                         )
                     }
+                },
+                actions = {
+                    TextButton(onClick = resetPage) { Text("Reset") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
@@ -1981,6 +2051,8 @@ fun AppearancePage(
                                 value = settings.outlineThicknessDp,
                                 unit = "dp",
                                 valueRange = 0.5f..4.0f,
+                                defaultValue = IslandSettings().outlineThicknessDp,
+                                onReset = { onUpdateSettings { s -> s.copy(outlineThicknessDp = IslandSettings().outlineThicknessDp) } },
                                 onCommit = { onUpdateSettings { s -> s.copy(outlineThicknessDp = (it * 10).roundToInt() / 10f) } }
                             )
                         }

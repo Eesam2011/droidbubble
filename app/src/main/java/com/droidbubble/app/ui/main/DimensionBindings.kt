@@ -114,3 +114,17 @@ object DimensionBindings {
         return String.format(Locale.US, "%s camera, %d dp, %s", kind, cam.diameterDp.roundToInt(), side)
     }
 }
+
+/**
+ * C2.3: a position slider's default: 0 for a fine-tune delta (on the lens), else the manual
+ * default. Reset writes it through [DimensionBindings.apply], so it lands in the right field.
+ */
+fun DimensionBindings.defaultValue(field: DimensionBindings.Field, s: IslandSettings, cam: CameraGeometry): Float {
+    if (calibrating(s, cam)) return 0f
+    val d = IslandSettings()
+    return when (field) {
+        DimensionBindings.Field.HEIGHT -> d.heightDp.toFloat()
+        DimensionBindings.Field.TOP -> d.topOffsetDp.toFloat()
+        DimensionBindings.Field.HORIZONTAL -> d.horizontalOffsetDp.toFloat()
+    }
+}
